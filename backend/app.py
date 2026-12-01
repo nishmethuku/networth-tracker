@@ -726,6 +726,14 @@ def create_app():
         country = request.args.get("country")
         account = (request.args.get("account") or "").strip().lower()
         search = (request.args.get("search") or "").strip().lower()
+        # Pagination is opt-in via ?page=. A page only needs the newest page*per_page rows of each
+        # source (trades, balance updates, income/expenses, transfers), so that is all that is loaded.
+        page_param = request.args.get("page")
+        page = max(1, int(page_param)) if page_param else 1
+        per_page = min(200, max(1, int(request.args.get("per_page", 50))))
+        window = page * per_page
+        entry_total = 0
+        transfer_total = 0
         matching_ids = [
             h.id for h in holdings
             if not flow_kind
@@ -747,7 +755,7 @@ def create_app():
         if date_to:
             query = query.filter(HoldingTransaction.transaction_date <= date.fromisoformat(date_to))
 
-        query = query.order_by(HoldingTransaction.transaction_date.desc())
+        query = query.order_by(HoldingTransaction.transaction_date.desc(), HoldingTransaction.id.desc())
 
         # Cash, bank, real estate and the like have no buys or sells: their history is the balance
         # they were set to. Those updates are listed too, so choosing All Types or All Accounts
@@ -783,7 +791,13 @@ def create_app():
                     db.func.lower(db.func.coalesce(BudgetEntry.description, "")).contains(search),
                 ))
             if flow_kind != "transfer":
-                for e in entry_q.limit(2000).all():
+                entry_q = entry_q.order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
+                if page_param:
+                    entry_total = entry_q.count()
+                    entry_rows = entry_q.limit(window).all()
+                else:
+                    entry_rows = entry_q.limit(5000).all()
+                for e in entry_rows:
                     flow_rows.append({
                         "id": f"entry-{e.id}", "holding_id": None, "transaction_type": e.entry_type,
                         "transaction_date": e.entry_date.isoformat(), "quantity": 1, "price_per_unit": e.amount,
@@ -797,10 +811,12 @@ def create_app():
                     tr_q = tr_q.filter(AccountTransfer.transfer_date >= date.fromisoformat(date_from))
                 if date_to:
                     tr_q = tr_q.filter(AccountTransfer.transfer_date <= date.fromisoformat(date_to))
+                tr_q = tr_q.order_by(AccountTransfer.transfer_date.desc(), AccountTransfer.id.desc())
                 for tr in tr_q.limit(2000).all():
                     label = f"{tr.from_name} to {tr.to_name}"
                     if search and search not in label.lower():
                         continue
+                    transfer_total += 1
                     flow_rows.append({
                         "id": f"transfer-{tr.id}", "holding_id": None, "transaction_type": "transfer",
                         "transaction_date": tr.transfer_date.isoformat(), "quantity": 1, "price_per_unit": tr.amount,
@@ -834,10 +850,14 @@ def create_app():
         # unchanged). A transaction log can grow into the thousands over
         # years of use, so a caller that does want to page through it
         # rather than fetch everything at once can with ?page=&per_page=.
-        page_param = request.args.get("page")
         if balance_rows or flow_rows:
             trade_dicts = []
-            for t in query.all():
+            if page_param:
+                trade_total = query.count()
+                trade_rows = query.limit(window).all()
+            else:
+                trade_rows = query.all()
+            for t in trade_rows:
                 holding = holdings_by_id.get(t.holding_id)
                 trade_dicts.append({
                     **t.to_dict(),
@@ -848,17 +868,13 @@ def create_app():
                 })
             merged = sorted(trade_dicts + [_balance_dict(v) for v in balance_rows] + flow_rows, key=lambda r: r["transaction_date"], reverse=True)
             if page_param:
-                page = max(1, int(page_param))
-                per_page = min(200, max(1, int(request.args.get("per_page", 50))))
-                total = len(merged)
+                total = trade_total + len(balance_rows) + entry_total + transfer_total
                 results = merged[(page - 1) * per_page: page * per_page]
             else:
                 total = None
                 results = merged
         else:
             if page_param:
-                page = max(1, int(page_param))
-                per_page = min(200, max(1, int(request.args.get("per_page", 50))))
                 total = query.count()
                 txs = query.offset((page - 1) * per_page).limit(per_page).all()
             else:

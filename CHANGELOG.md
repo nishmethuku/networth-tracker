@@ -1,5 +1,9 @@
 # Changelog
 
+## A faster Transactions page
+
+- The Transactions page now loads only the newest rows it needs for the page you are on, instead of every trade, expense and transfer you have ever logged, so it opens several times faster for people with thousands of entries. It also no longer drops older entries once a person has more than 2,000 expenses.
+
 ## Faster server location
 
 - The server now runs in Virginia, next to the database, instead of Oregon, so every page needs less waiting. The page security rules now allow the new server address.
