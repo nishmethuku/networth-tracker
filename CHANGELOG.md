@@ -1,5 +1,9 @@
 # Changelog
 
+## Security update
+
+- Updated the page routing library (react-router) to a version that fixes four newly published security advisories (open redirects and a slow-pattern issue). Nothing changes in how the app looks or works.
+
 ## A faster Transactions page
 
 - The Transactions page now loads only the newest rows it needs for the page you are on, instead of every trade, expense and transfer you have ever logged, so it opens several times faster for people with thousands of entries. It also no longer drops older entries once a person has more than 2,000 expenses.
