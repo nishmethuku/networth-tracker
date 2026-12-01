@@ -310,3 +310,17 @@ def test_transaction_log_includes_income_expenses_and_transfers(client):
     assert only and {t["transaction_type"] for t in only} == {"expense"}
     only = a(client, "get", "/transactions?asset_type=transfer").get_json()
     assert {t["transaction_type"] for t in only} == {"transfer"}
+
+
+def test_transaction_pages_walk_every_entry_once_newest_first(client):
+    for n in range(7):
+        r = a(client, "post", "/budget/entries", {"entry_type": "expense", "entry_date": f"2024-03-{10 + n:02d}", "amount": 5 + n, "currency": "USD", "category": "food", "description": f"pagewalk {n}"})
+        assert r.status_code == 201, r.get_json()
+    seen, dates = [], []
+    for page in (1, 2, 3):
+        got = a(client, "get", f"/transactions?asset_type=expense&search=pagewalk&page={page}&per_page=3").get_json()
+        assert got["total"] == 7 and got["total_pages"] == 3
+        seen += [t["id"] for t in got["items"]]
+        dates += [t["transaction_date"] for t in got["items"]]
+    assert len(seen) == 7 and len(set(seen)) == 7
+    assert dates == sorted(dates, reverse=True)
