@@ -14,13 +14,13 @@ test("clicking the Value column header sorts holdings, and toggles direction on 
   const rows = () => page.locator("table tbody tr");
   await expect(rows()).toHaveCount(3);
 
-  await page.getByRole("button", { name: /Sort by Value/ }).click();
-  let names = await rows().locator("td:first-child > div:first-child").allTextContents();
-  expect(names).toEqual(["MSFT", "AAPL", "GOOG"]); // descending by value: 3000, 1500, 800
+  const names = () => rows().locator("td:first-child > div:first-child").allTextContents();
 
   await page.getByRole("button", { name: /Sort by Value/ }).click();
-  names = await rows().locator("td:first-child > div:first-child").allTextContents();
-  expect(names).toEqual(["GOOG", "AAPL", "MSFT"]); // ascending
+  await expect.poll(names).toEqual(["MSFT", "AAPL", "GOOG"]); // descending by value: 3000, 1500, 800
+
+  await page.getByRole("button", { name: /Sort by Value/ }).click();
+  await expect.poll(names).toEqual(["GOOG", "AAPL", "MSFT"]); // ascending
 
   // sort state should be in the URL
   expect(page.url()).toContain("sort=value");
