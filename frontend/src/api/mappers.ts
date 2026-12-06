@@ -142,6 +142,7 @@ export interface Transaction {
   currency: string;
   fees: number;
   notes: string;
+  paidFrom: string | null;
   tags: string[];
   createdAt: string;
   fundingSource: FundingSource | null;
@@ -163,6 +164,7 @@ export function mapTransaction(t: any): Transaction | null {
     currency: t.currency ?? "USD",
     fees: safeNumber(t.fees),
     notes: t.notes ?? "",
+    paidFrom: t.paid_from ?? null,
     tags: t.tags ?? [],
     createdAt: t.created_at ?? "",
     fundingSource: t.funding_source

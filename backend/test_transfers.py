@@ -346,3 +346,13 @@ def test_card_history_lists_charges_and_payments_with_paid_from(client):
     rows = a(client, "get", f"/liabilities/{card}/history").get_json()
     assert {(r["kind"], r["amount"], r["paid_from"]) for r in rows} == {("charge", 40.0, None), ("payment", 25.0, "Hist Savings")}
     assert next(r for r in rows if r["kind"] == "charge")["description"] == "Lunch"
+
+
+def test_transactions_lists_expenses_under_their_account_with_paid_from_and_cents(client):
+    from backend.test_categories_and_entry_edit import entry
+
+    bank = cash_account_today(client, "Paid Bank", 500)
+    entry(client, amount=15.25, description="Monthly fee", funding_source_holding_id=bank, entry_date="2026-12-06")
+    rows = a(client, "get", "/transactions?account=bank").get_json()
+    expense = next(r for r in rows if r["transaction_type"] == "expense")
+    assert (expense["price_per_unit"], expense["paid_from"], expense["notes"]) == (15.25, "Paid Bank", "Monthly fee")
