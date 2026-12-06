@@ -14,7 +14,7 @@ import EmptyState from "./EmptyState";
 const NetWorthChart = lazy(() => import("./dashboard/NetWorthChart"));
 import RebuildHistory from "./dashboard/RebuildHistory";
 import DashboardSkeleton from "./dashboard/DashboardSkeleton";
-const AllocationDonut = lazy(() => import("./dashboard/AllocationDonut"));
+import TargetCard from "./dashboard/TargetCard";
 const NetWorthBreakdown = lazy(() => import("./dashboard/NetWorthBreakdown"));
 import GoalsCard from "./dashboard/GoalsCard";
 import EmergencyFundCard from "./dashboard/EmergencyFundCard";
@@ -366,23 +366,6 @@ export default function Dashboard() {
               marginBottom: "1.5rem",
             }}
           >
-            {/* Where your money is: a plain list by type/country/currency, first so the numbers are near the top */}
-            {show("allocation") && (
-              <Card title={t("dashboard.whereYourMoneyIs")}>
-                <ErrorBoundary mode="section" fallbackMessage="The allocation chart couldn't load.">
-                  <ChartBoundary>
-                    <AllocationDonut
-                      allocationByType={dashboard.allocationByType}
-                      allocationByCountry={dashboard.allocationByCountry}
-                      allocationByCurrency={dashboard.allocationByCurrency}
-                      holdings={holdings}
-                      currency={currency}
-                    />
-                  </ChartBoundary>
-                </ErrorBoundary>
-              </Card>
-            )}
-
             {/* Net worth over time */}
             {show("chart") && (
               <Card title={t("dashboard.netWorthOverTime")}>
@@ -506,6 +489,14 @@ export default function Dashboard() {
             )}
           </div>
 
+          {show("target") && (
+            <div style={{ marginBottom: "1.5rem" }}>
+              <ErrorBoundary mode="section" fallbackMessage="Couldn't load the target comparison.">
+                <TargetCard history={history} current={dashboard.totalNetWorth} currency={currency} />
+              </ErrorBoundary>
+            </div>
+          )}
+
           {show("stress") && (
             <div style={{ marginBottom: "1.5rem" }}>
               <ErrorBoundary mode="section" fallbackMessage="Couldn't load the stress test.">
@@ -519,7 +510,7 @@ export default function Dashboard() {
               <Card title="Net Worth Breakdown">
                 <ErrorBoundary mode="section" fallbackMessage="Couldn't load the net worth breakdown.">
                   <ChartBoundary>
-                    <NetWorthBreakdown holdings={holdings} currency={currency} history={history} />
+                    <NetWorthBreakdown holdings={holdings} currency={currency} history={history} totalNetWorth={dashboard.totalNetWorth} />
                   </ChartBoundary>
                 </ErrorBoundary>
               </Card>

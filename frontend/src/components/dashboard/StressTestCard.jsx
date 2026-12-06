@@ -7,15 +7,21 @@ import { formatCurrencyCompact, formatPercent } from "../../utils/formatters";
 
 const sliderRow = { display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" };
 
-function Scenario({ id, title, detail, dropPct, onChange, max, loss, lossPct, currency }) {
+function Scenario({ id, title, detail, dropPct, onChange, max, loss, lossPct, currency, up }) {
   return (
     <div style={{ padding: "0.9rem 0", borderBottom: "1px solid var(--border-light)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "1rem", flexWrap: "wrap" }}>
         <label htmlFor={id} style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text)" }}>
           {title}
         </label>
-        <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: loss > 0 ? "var(--danger)" : "var(--text-muted)" }}>
-          {loss > 0 ? `-${formatCurrencyCompact(loss, currency)}` : formatCurrencyCompact(0, currency)}
+        <span
+          style={{
+            fontFamily: "var(--font-mono)",
+            fontWeight: 700,
+            color: loss > 0 ? (up ? "var(--success)" : "var(--danger)") : "var(--text-muted)",
+          }}
+        >
+          {loss > 0 ? `${up ? "+" : "-"}${formatCurrencyCompact(loss, currency)}` : formatCurrencyCompact(0, currency)}
           {loss > 0 && (
             <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--text-muted)" }}>
               {" "}
@@ -35,7 +41,10 @@ function Scenario({ id, title, detail, dropPct, onChange, max, loss, lossPct, cu
           onChange={(e) => onChange(Number(e.target.value))}
           style={{ flex: "1 1 160px", accentColor: "var(--primary)" }}
         />
-        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", minWidth: "3.5rem" }}>−{dropPct}%</span>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", minWidth: "3.5rem" }}>
+          {up ? "+" : "−"}
+          {dropPct}%
+        </span>
       </div>
       <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem" }}>{detail}</div>
     </div>
@@ -50,6 +59,8 @@ export default function StressTestCard({ holdings, totalNetWorth, currency }) {
   const [topDrop, setTopDrop] = useState(30);
   const [marketDrop, setMarketDrop] = useState(20);
   const [fxDrop, setFxDrop] = useState(10);
+  // Down shows what a drop would cost; Up shows what the same size rise would add.
+  const [up, setUp] = useState(false);
 
   const result = useMemo(
     () =>
@@ -80,11 +91,46 @@ export default function StressTestCard({ holdings, totalNetWorth, currency }) {
           <InfoTip term="stressTest" />
         </>
       }
-      subtitle="Drag a slider to see what a sharp drop would cost you"
+      subtitle={up ? "Drag a slider to see what a sharp rise would add" : "Drag a slider to see what a sharp drop would cost you"}
     >
+      <div
+        role="group"
+        aria-label="Downside or upside"
+        style={{
+          display: "inline-flex",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius)",
+          overflow: "hidden",
+          marginTop: "0.5rem",
+        }}
+      >
+        {[
+          { value: false, label: "Downside" },
+          { value: true, label: "Upside" },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={up === o.value}
+            onClick={() => setUp(o.value)}
+            style={{
+              padding: "0.35rem 0.9rem",
+              fontSize: "0.8125rem",
+              border: "none",
+              borderRadius: 0,
+              cursor: "pointer",
+              background: up === o.value ? "var(--text)" : "var(--card)",
+              color: up === o.value ? "var(--text-inverse)" : "var(--text)",
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
       <Scenario
         id="stress-top"
-        title={`${result.topHolding.label} drops`}
+        up={up}
+        title={`${result.topHolding.label} ${up ? "rises" : "drops"}`}
         detail={`Your largest holding, ${formatPercent(result.topHolding.sharePct, 0)} of your assets.`}
         dropPct={topDrop}
         onChange={setTopDrop}
@@ -95,7 +141,8 @@ export default function StressTestCard({ holdings, totalNetWorth, currency }) {
       />
       <Scenario
         id="stress-market"
-        title="Stock market falls"
+        up={up}
+        title={up ? "Stock market rises" : "Stock market falls"}
         detail={`Applies to ${formatCurrencyCompact(result.marketExposure, currency)} in stocks, funds and crypto.`}
         dropPct={marketDrop}
         onChange={setMarketDrop}
@@ -106,7 +153,8 @@ export default function StressTestCard({ holdings, totalNetWorth, currency }) {
       />
       <Scenario
         id="stress-fx"
-        title={`Other currencies weaken against ${currency}`}
+        up={up}
+        title={`Other currencies ${up ? "strengthen" : "weaken"} against ${currency}`}
         detail={`Applies to ${formatCurrencyCompact(result.foreignExposure, currency)} held outside ${currency}.`}
         dropPct={fxDrop}
         onChange={setFxDrop}

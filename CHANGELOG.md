@@ -1,5 +1,12 @@
 # Changelog
 
+## Target tracking, stress test upside, net worth percentages
+
+- New home page card "How you are doing vs your target": net worth now, the target for this month (100 crore by 1 June 2030, worked backwards at 1.426% a month), how far ahead or behind, planned versus real change this month, and a month by month table.
+- The Stress test has a Downside / Upside switch, so you can see what a rise would add as well as what a drop would cost.
+- The net worth breakdown shows each category, account and holding as a percent of total net worth, and accounts and holdings also as a percent of their category.
+- "Where your money is" is removed from the home page.
+
 ## Top expenses
 
 - The home page category card has a "Top expenses" (or "Top income") view next to "By category", listing the 10 biggest single entries in the month, quarter or year you picked.

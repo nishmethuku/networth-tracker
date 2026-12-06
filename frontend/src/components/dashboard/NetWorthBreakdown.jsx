@@ -142,11 +142,15 @@ function Breadcrumb({ items, onNavigate }) {
  * category with only one account skips straight to its holdings, since the
  * account level would otherwise be a redundant extra click.
  */
-export default function NetWorthBreakdown({ holdings, currency, history }) {
+export default function NetWorthBreakdown({ holdings, currency, history, totalNetWorth }) {
   const [drill, setDrill] = useState(null); // { category: assetType } | { category: assetType, account: string } | null
   const isMobile = useIsMobile();
   const list = holdings || [];
   const categoryRows = useMemo(() => buildCategoryRows(list), [list]);
+  // Percent of the whole net worth (the live total when given, else the sum of what is listed).
+  const whole = totalNetWorth > 0 ? totalNetWorth : categoryRows.reduce((sum, r) => sum + Math.max(0, r.value), 0);
+  const pctOf = (value, base) => (base > 0 ? `${((value / base) * 100).toFixed(1)}%` : "");
+  const categoryTotal = (assetType) => categoryRows.find((r) => r.assetType === assetType)?.value ?? 0;
 
   const accountRows = useMemo(() => {
     if (!drill) return [];
@@ -186,7 +190,13 @@ export default function NetWorthBreakdown({ holdings, currency, history }) {
                 key={h.id}
                 style={{ ...ROW_STYLE, borderBottom: i < holdingsInAccount.length - 1 ? "1px solid var(--border-light)" : "none" }}
               >
-                <span style={{ color: "var(--text)" }}>{h.displayName}</span>
+                <span style={{ color: "var(--text)" }}>
+                  {h.displayName}
+                  <span style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {pctOf(h.displayValue, whole)} of net worth · {pctOf(h.displayValue, categoryTotal(drill.category))} of{" "}
+                    {getAssetTypeLabel(drill.category)}
+                  </span>
+                </span>
                 <span style={rightGroupStyle(isMobile)}>
                   <span style={valueStyle(isMobile)}>{formatCurrencyForDisplay(h.displayValue, currency, { includeCode: false })}</span>
                   <span style={returnStyle(isMobile)}>
@@ -222,6 +232,10 @@ export default function NetWorthBreakdown({ holdings, currency, history }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ color: "var(--text)" }}>
                   {r.account} <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>({r.count})</span>
+                  <span style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {pctOf(r.value, whole)} of net worth · {pctOf(r.value, categoryTotal(drill.category))} of{" "}
+                    {getAssetTypeLabel(drill.category)}
+                  </span>
                 </span>
                 <span style={rightGroupStyle(isMobile)}>
                   <span style={valueStyle(isMobile)}>{formatCurrencyForDisplay(r.value, currency, { includeCode: false })}</span>
@@ -276,6 +290,7 @@ export default function NetWorthBreakdown({ holdings, currency, history }) {
           <div style={{ fontSize: "1.375rem", fontWeight: 700, fontFamily: "var(--font-mono)", color: "var(--text)" }}>
             {formatCurrencyForDisplay(r.value, currency, { includeCode: false })}
           </div>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{pctOf(r.value, whole)} of net worth</div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
             <span style={{ fontSize: "0.8125rem" }}>
               <ReturnCell pct={r.returnPct} isXirr={r.isXirr} />
