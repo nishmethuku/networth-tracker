@@ -104,7 +104,12 @@ export default function Transactions() {
   const accountNames = [
     ...new Set(
       (allHoldings || [])
-        .filter((h) => !filters.assetType || h.assetType === filters.assetType)
+        // Income, expenses and transfers move money through cash accounts, so those are the accounts to pick from.
+        .filter(
+          (h) =>
+            !filters.assetType ||
+            h.assetType === (CASH_FLOW_FILTER_OPTIONS.some((o) => o.value === filters.assetType) ? "cash" : filters.assetType),
+        )
         .map((h) => (h.account || "").trim())
         .filter(Boolean),
     ),

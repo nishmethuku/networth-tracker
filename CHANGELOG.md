@@ -1,5 +1,9 @@
 # Changelog
 
+## Account filter on income, expenses and transfers
+
+- Picking Income, Expenses or Transfers on Transactions now lists the cash accounts in the account filter, so income can be narrowed to one account.
+
 ## Transactions price column
 
 - Expenses, income and transfers show a dash under Price, since a single amount is already in Total.
