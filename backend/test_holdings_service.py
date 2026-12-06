@@ -1054,3 +1054,29 @@ def test_build_funding_valuation_apply_to_current_takes_money_from_newest_balanc
     )
     assert val.value == 3800.0
     assert val.valuation_date == date(2026, 3, 1)
+
+
+def test_repair_moves_an_old_line_to_its_real_date_and_redoes_the_balances_after_it():
+    from backend.holdings_service import repair_balance_history
+
+    # Opening 500 on Nov 1; a 50 expense dated Nov 6 was typed in on Nov 10 (old logic: 450 on Nov 10),
+    # then a 20 expense typed in on Nov 12 for Nov 8 (430 on Nov 12). Newest balance is 430.
+    holding, vals = _cash_with_balances(((2026, 11, 1), 500.0), ((2026, 11, 10), 450.0), ((2026, 11, 12), 430.0))
+    for i, v in enumerate(vals, start=1):
+        v.id = i
+    changes = repair_balance_history(vals, [(date(2026, 11, 6), -50.0), (date(2026, 11, 8), -20.0)])
+    ordered = sorted(vals, key=lambda v: (v.valuation_date, v.id))
+    assert [(v.valuation_date, v.value) for v in ordered] == [
+        (date(2026, 11, 1), 500.0), (date(2026, 11, 6), 450.0), (date(2026, 11, 8), 430.0),
+    ]
+    assert ordered[-1].value == 430.0  # the balance shown now does not move
+    assert len(changes) == 2
+
+
+def test_repair_leaves_a_correct_history_alone():
+    from backend.holdings_service import repair_balance_history
+
+    holding, vals = _cash_with_balances(((2026, 11, 1), 500.0), ((2026, 11, 6), 450.0))
+    for i, v in enumerate(vals, start=1):
+        v.id = i
+    assert repair_balance_history(vals, [(date(2026, 11, 6), -50.0)]) == []

@@ -4,8 +4,16 @@ from datetime import date
 from flask import g, jsonify, request
 
 from ..auth import require_auth
-from ..holdings_service import build_deposit_valuation, build_funding_valuation
-from ..models import AccountTransfer, Holding, HoldingValuation, db
+from ..holdings_service import build_deposit_valuation, build_funding_valuation, repair_balance_history
+from ..models import (
+    AccountTransfer,
+    BudgetEntry,
+    Holding,
+    HoldingTransaction,
+    HoldingValuation,
+    LiabilityPayment,
+    db,
+)
 from ..services import safe_float
 
 
@@ -17,6 +25,42 @@ def register(app, h):
         if holding.asset_type != "cash":
             raise ValueError(f"The {label} account must be a cash account")
         return holding
+
+    @app.route("/holdings/<int:holding_id>/repair-history", methods=["POST"])
+    @require_auth
+    def repair_holding_history(holding_id):
+        """Re-date an account's older balance lines to their real transaction dates and redo the
+        balances after them. ?dry_run=1 only reports what would change."""
+        holding = get_authorized_holding(holding_id, require_write=True)
+        if holding.asset_type != "cash":
+            return jsonify({"error": "Only cash accounts have a balance history to repair"}), 400
+        events = []
+        for e in BudgetEntry.query.filter(BudgetEntry.user_id == g.user_id, BudgetEntry.funding_holding_id == holding_id).all():
+            events.append((e.entry_date, (1 if e.entry_type == "income" else -1) * float(e.amount)))
+        for t in AccountTransfer.query.filter(
+            AccountTransfer.user_id == g.user_id,
+            db.or_(AccountTransfer.from_holding_id == holding_id, AccountTransfer.to_holding_id == holding_id),
+        ).all():
+            events.append((t.transfer_date, -float(t.amount) if t.from_holding_id == holding_id else float(t.amount)))
+        for b in HoldingTransaction.query.filter(
+            HoldingTransaction.user_id == g.user_id, HoldingTransaction.transaction_type == "buy",
+            HoldingTransaction.deleted_at.is_(None), HoldingTransaction.currency == holding.currency,
+        ).all():
+            events.append((b.transaction_date, -(float(b.quantity) * float(b.price_per_unit) + float(b.fees or 0))))
+        for p in LiabilityPayment.query.filter(
+            LiabilityPayment.user_id == g.user_id, LiabilityPayment.paid_from_name == holding.name,
+        ).all():
+            events.append((p.payment_date, -float(p.amount)))
+        valuations = HoldingValuation.query.filter_by(holding_id=holding_id).all()
+        before = max(valuations, key=lambda v: (v.valuation_date, v.id or 0)).value if valuations else None
+        changes = repair_balance_history(valuations, events)
+        after = max(valuations, key=lambda v: (v.valuation_date, v.id or 0)).value if valuations else None
+        if request.args.get("dry_run") in ("1", "true"):
+            db.session.rollback()
+        else:
+            db.session.commit()
+        return jsonify({"holding": holding.name, "balance_before": before, "balance_after": after,
+                        "changed": len(changes), "changes": changes})
 
     @app.route("/transfers", methods=["GET"])
     @require_auth

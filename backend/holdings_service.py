@@ -929,3 +929,49 @@ def get_monthly_net_flow(
             "by_asset_type": by_type,
         })
     return result
+
+
+def repair_balance_history(valuations: List[HoldingValuation], events: List[tuple]) -> List[dict]:
+    """Put an account's older balance lines on the date of what they record, and redo every
+    balance after them. Lines saved before backdated entries were supported sit on the day they
+    were typed in, with balances worked out in typing order. Each line's change (its balance minus
+    the one before it) is matched to an expense, income, transfer, buy or card payment of the same
+    amount (events are (date, signed amount)); the lines are then laid out by real date and the
+    balances rebuilt from the first balance. The newest balance stays exactly what it is now.
+    Returns what changed, as dicts; the valuations are updated in place."""
+    ordered = sorted(valuations, key=valuation_order)
+    if len(ordered) < 2:
+        return []
+    opening = ordered[0]
+    deltas = {v.id: round(v.value - ordered[i - 1].value, 2) for i, v in enumerate(ordered) if i}
+    pool = list(events)
+    keyed = []
+    for v in ordered[1:]:
+        when = v.event_date
+        if when is None:
+            delta = deltas[v.id]
+            fits = [e for e in pool if abs(round(e[1], 2) - delta) < 0.01 and e[0] <= v.valuation_date]
+            if fits:
+                best = max(fits, key=lambda e: e[0])
+                pool.remove(best)
+                when = best[0]
+        else:
+            pool = [e for e in pool if not (e[0] == when and abs(round(e[1], 2) - deltas[v.id]) < 0.01)]
+        day = max(when or v.valuation_date, opening.valuation_date)
+        keyed.append((day, v.valuation_date, v.id or 0, v, when))
+    keyed.sort(key=lambda k: (k[0], k[1], k[2]))
+    running = opening.value
+    changes = []
+    for day, _, _, v, when in keyed:
+        running = round(running + deltas[v.id], 6)
+        if v.valuation_date != day or abs(v.value - running) > 0.004:
+            changes.append({
+                "id": v.id, "notes": v.notes, "change": deltas[v.id],
+                "date_was": v.valuation_date.isoformat(), "date_now": day.isoformat(),
+                "balance_was": v.value, "balance_now": running,
+            })
+        v.valuation_date = day
+        if when:
+            v.event_date = day if when < opening.valuation_date else when
+        v.value = running
+    return changes

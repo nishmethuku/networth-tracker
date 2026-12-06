@@ -1,5 +1,9 @@
 # Changelog
 
+## Repair for older balance history
+
+- New repair (POST /holdings/<id>/repair-history, with ?dry_run=1 to preview) moves an account's older balance lines to the date of the expense, transfer, buy or card payment they record, then redoes the balances after them. The balance shown now does not change.
+
 ## History lines name the expense
 
 - When an expense is paid from an account, its line in the account history is named after the expense (for example "Accounting-gap: Accounting") instead of "Used to fund a purchase". Older lines keep their old names unless the history can match them to an expense by amount.
