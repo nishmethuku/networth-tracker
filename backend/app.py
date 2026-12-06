@@ -44,6 +44,7 @@ from .holdings_service import (
     list_holdings_with_metrics,
     sells_more_than_held,
     to_summary,
+    valuation_order,
 )
 from .household_service import (
     can_edit_household,
@@ -633,6 +634,28 @@ def create_app():
                 "amount": -float(t.amount) if out else float(t.amount),
                 "description": f"Transfer to {t.to_name}" if out else f"Transfer from {t.from_name}",
             })
+        # Buys have no link to the account that paid for them, so they are offered as candidates in
+        # the account's own currency; the page only uses one when its cost equals a balance change.
+        holding = get_authorized_holding(holding_id)
+        if holding.asset_type == "cash":
+            buys = (
+                HoldingTransaction.query.filter(
+                    HoldingTransaction.user_id == g.user_id,
+                    HoldingTransaction.transaction_type == "buy",
+                    HoldingTransaction.deleted_at.is_(None),
+                    HoldingTransaction.currency == holding.currency,
+                )
+                .order_by(HoldingTransaction.transaction_date.desc(), HoldingTransaction.id.desc())
+                .limit(3000)
+                .all()
+            )
+            names = {h.id: (h.symbol or h.name) for h in Holding.query.filter(Holding.id.in_({b.holding_id for b in buys} or {-1})).all()}
+            for b in buys:
+                events.append({
+                    "date": b.transaction_date.isoformat(),
+                    "amount": -(float(b.quantity) * float(b.price_per_unit) + float(b.fees or 0)),
+                    "description": f"Bought {float(b.quantity):g} {names.get(b.holding_id, '')}".strip(),
+                })
         return jsonify(events)
 
     @app.route("/holdings/<int:holding_id>/transactions", methods=["POST"])
@@ -889,9 +912,21 @@ def create_app():
                         "holding_name": label, "holding_symbol": None, "asset_type": "cash_flow", "country": None,
                     })
 
+        # What each balance entry changed: the balance minus the one before it for that account.
+        balance_change = {}
+        if balance_rows:
+            by_holding = {}
+            for v in HoldingValuation.query.filter(HoldingValuation.holding_id.in_({v.holding_id for v in balance_rows})).all():
+                by_holding.setdefault(v.holding_id, []).append(v)
+            for vals in by_holding.values():
+                vals.sort(key=valuation_order)
+                for i, v in enumerate(vals):
+                    balance_change[v.id] = (v.value - vals[i - 1].value) if i else None
+
         def _balance_dict(v):
             holding = holdings_by_id.get(v.holding_id)
             return {
+                "change": balance_change.get(v.id),
                 "id": f"balance-{v.id}",
                 "holding_id": v.holding_id,
                 "transaction_type": "balance_update",

@@ -262,13 +262,24 @@ export default function HoldingDetail() {
       const older = list[i + 1];
       const change = older ? v.value - older.value : null;
       let label = v.notes || "Balance update";
+      let date = v.eventDate || v.valuationDate;
       if (change !== null) {
-        const at = left.findIndex((e) => e.date === v.valuationDate && Math.abs(e.amount - change) < 0.01);
-        if (at >= 0) label = left.splice(at, 1)[0].description;
+        // The entry that caused this change: same amount, dated on or before the day the balance moved
+        // (a backdated expense moves today's balance), the closest such date first.
+        let at = -1;
+        left.forEach((e, k) => {
+          if (Math.abs(e.amount - change) >= 0.01 || String(e.date) > String(v.valuationDate)) return;
+          if (at < 0 || String(e.date) > String(left[at].date)) at = k;
+        });
+        if (at >= 0) {
+          const hit = left.splice(at, 1)[0];
+          label = hit.description;
+          date = hit.date;
+        }
       } else if (!v.notes) {
         label = "Opening balance";
       }
-      return { v, change, label };
+      return { v, change, label, date };
     });
   }, [valuations, statementEvents]);
 
@@ -593,9 +604,9 @@ export default function HoldingDetail() {
                     </tr>
                   </thead>
                   <tbody>
-                    {statementRows.map(({ v, change, label }) => (
+                    {statementRows.map(({ v, change, label, date }) => (
                       <tr key={v.id} style={{ borderBottom: "1px solid var(--border-light)" }}>
-                        <td style={{ padding: "0.6rem" }}>{formatDateISO(v.eventDate || v.valuationDate)}</td>
+                        <td style={{ padding: "0.6rem" }}>{formatDateISO(date)}</td>
                         <td style={{ padding: "0.6rem", color: "var(--text-secondary)" }}>{label}</td>
                         <td
                           style={{

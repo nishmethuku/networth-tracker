@@ -1,5 +1,13 @@
 # Changelog
 
+## Balance rows show the change
+
+- On the Transactions page, balance rows show what changed (for example −$277.00) and the balance after it in the line under the account name, instead of repeating the balance in both Price and Total.
+
+## Account value history names each change
+
+- On an account's Value History, each balance change now shows the purchase, expense or transfer behind it ("Bought 62 AMZN", "Groceries: Costco") and its own date, including backdated entries and entries made before this update.
+
 ## Transactions page matches Expenses
 
 - Expenses, income and transfers on the Transactions page show exact amounts with cents ($53.25, not $53), their description, and the account or card they were paid from.
