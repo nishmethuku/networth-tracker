@@ -16,6 +16,7 @@ const KEYS = [
   "monthly-flow",
   "emergency-fund",
   "transfers",
+  "liability-history",
   "goals",
   "transactions",
   "holding-transactions",

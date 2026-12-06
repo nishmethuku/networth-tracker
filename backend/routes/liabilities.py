@@ -21,8 +21,11 @@ from ..liability_service import (
     list_liabilities_with_display,
 )
 from ..models import (
+    BudgetEntry,
+    Holding,
     HoldingValuation,
     Liability,
+    LiabilityPayment,
     db,
 )
 from ..services import safe_float
@@ -220,11 +223,64 @@ def register(app, h):
             db.session.add(funding_valuation)
 
         apply_payment(liability, amount, currency)
+        db.session.add(LiabilityPayment(
+            user_id=g.user_id,
+            liability_id=liability.id,
+            amount=amount,
+            currency=currency,
+            payment_date=paid_on,
+            paid_from_name=source_holding.name if funding_source_id else None,
+        ))
         db.session.commit()
         return jsonify({
             "liability": liability.to_dict(),
             "funding_source": funding_valuation.to_dict() if funding_valuation else None,
         }), 201
+
+    @app.route("/liabilities/<int:liability_id>/history", methods=["GET"])
+    @require_auth
+    def get_liability_history(liability_id):
+        """Everything that happened on a card or loan, newest first: spending charged to it and
+        payments made to it, with the account a payment came from."""
+        liability = get_authorized_liability(liability_id)
+        names = {h.id: h.name for h in Holding.query.filter_by(user_id=g.user_id).all()}
+        rows = []
+        entries = (
+            BudgetEntry.query.filter(
+                BudgetEntry.user_id == g.user_id,
+                db.or_(BudgetEntry.charged_liability_id == liability.id, BudgetEntry.linked_liability_id == liability.id),
+            )
+            .order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
+            .limit(2000)
+            .all()
+        )
+        for e in entries:
+            is_payment = e.linked_liability_id == liability.id
+            rows.append({
+                "date": e.entry_date.isoformat(),
+                "kind": "payment" if is_payment else "charge",
+                "description": e.description or e.category,
+                "amount": float(e.amount),
+                "currency": e.currency,
+                "paid_from": names.get(e.funding_holding_id) if is_payment else None,
+            })
+        payments = (
+            LiabilityPayment.query.filter_by(user_id=g.user_id, liability_id=liability.id)
+            .order_by(LiabilityPayment.payment_date.desc(), LiabilityPayment.id.desc())
+            .limit(2000)
+            .all()
+        )
+        for p in payments:
+            rows.append({
+                "date": p.payment_date.isoformat(),
+                "kind": "payment",
+                "description": "Payment",
+                "amount": float(p.amount),
+                "currency": p.currency,
+                "paid_from": p.paid_from_name,
+            })
+        rows.sort(key=lambda r: r["date"], reverse=True)
+        return jsonify(rows)
 
     @app.route("/liabilities/<int:liability_id>", methods=["DELETE"])
     @require_auth
