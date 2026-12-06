@@ -373,3 +373,19 @@ def test_transactions_balance_rows_carry_what_they_changed(client):
     rows = a(client, "get", "/transactions?account=bank").get_json()
     changes = [r["change"] for r in rows if r["holding_id"] == bank]
     assert -40.0 in changes and None in changes
+
+
+def test_backdated_expense_shifts_later_balances_and_delete_puts_them_back(client):
+    from backend.test_categories_and_entry_edit import balance, entry
+
+    hid = a(client, "post", "/holdings", {"asset_type": "cash", "name": "Shift Bank", "country": "United States", "account": "Bank", "currency": "USD"}).get_json()["id"]
+    for day, value in (("2026-11-01", 500), ("2026-11-20", 400)):
+        assert a(client, "post", f"/holdings/{hid}/valuations", {"valuation_date": day, "value": value}).status_code == 201
+    made = entry(client, amount=50, funding_source_holding_id=hid, entry_date="2026-11-10")
+    rows = {r["valuation_date"]: r["value"] for r in a(client, "get", f"/holdings/{hid}/valuations").get_json()}
+    assert rows == {"2026-11-01": 500.0, "2026-11-10": 450.0, "2026-11-20": 350.0}
+    assert balance(client, hid) == 350.0
+    assert a(client, "delete", f"/budget/entries/{made['id']}?reverse=true").status_code == 200
+    assert balance(client, hid) == 400.0
+    rows = {(r["valuation_date"], r["notes"]): r["value"] for r in a(client, "get", f"/holdings/{hid}/valuations").get_json()}
+    assert rows[("2026-11-20", None)] == 400.0

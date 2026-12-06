@@ -58,6 +58,7 @@ def register(app, h):
                 g.user_id,
                 notes=f"Transfer to {target.name}",
                 require_funds=True,
+                apply_to_current=True,
             )
             into = build_deposit_valuation(
                 target,
@@ -67,6 +68,7 @@ def register(app, h):
                 paid_on,
                 g.user_id,
                 notes=f"Transfer from {source.name}",
+                apply_to_current=True,
             )
         except ValueError as e:
             db.session.rollback()
@@ -111,24 +113,25 @@ def register(app, h):
         try:
             source = _cash(record.from_holding_id, "source")
             target = _cash(record.to_holding_id, "destination")
-            today = date.today()
             back = build_deposit_valuation(
                 source,
                 HoldingValuation.query.filter_by(holding_id=source.id).all(),
                 record.amount,
                 record.currency,
-                today,
+                record.transfer_date,
                 g.user_id,
                 notes=f"Transfer to {target.name} undone",
+                apply_to_current=True,
             )
             away = build_funding_valuation(
                 target,
                 HoldingValuation.query.filter_by(holding_id=target.id).all(),
                 record.amount,
                 record.currency,
-                today,
+                record.transfer_date,
                 g.user_id,
                 notes=f"Transfer from {source.name} undone",
+                apply_to_current=True,
             )
         except ValueError as e:
             db.session.rollback()

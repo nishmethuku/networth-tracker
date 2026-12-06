@@ -170,7 +170,7 @@ export function mapTransaction(t: any): Transaction | null {
     tags: t.tags ?? [],
     createdAt: t.created_at ?? "",
     fundingSource: t.funding_source
-      ? { holdingId: t.funding_source.holding_id, newBalance: safeNumber(t.funding_source.value), currency: t.funding_source.currency }
+      ? { holdingId: t.funding_source.holding_id, newBalance: safeNumber(t.funding_source.balance_now ?? t.funding_source.value), currency: t.funding_source.currency }
       : null,
   };
 }

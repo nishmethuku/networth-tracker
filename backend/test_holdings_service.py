@@ -952,9 +952,22 @@ def test_backdated_expense_lowers_the_balance_the_account_shows_now():
 
     holding, vals = _cash_with_balances(((2026, 11, 1), 500.0), ((2026, 11, 10), 400.0))
     v = build_funding_valuation(holding, vals, 50.0, "USD", date(2026, 11, 5), "u", apply_to_current=True)
-    assert v.value == 350.0
+    # Recorded on its own date, from the balance then; every later balance moves down with it.
+    assert v.valuation_date == date(2026, 11, 5)
+    assert v.value == 450.0
+    assert [x.value for x in vals] == [500.0, 350.0]
+    assert v.balance_now == 350.0
+
+
+def test_backdated_entry_before_the_first_balance_is_recorded_on_that_first_day():
+    from datetime import date
+
+    from backend.holdings_service import build_funding_valuation
+
+    holding, vals = _cash_with_balances(((2026, 11, 10), 400.0))
+    v = build_funding_valuation(holding, vals, 50.0, "USD", date(2026, 10, 1), "u", apply_to_current=True)
     assert v.valuation_date == date(2026, 11, 10)
-    assert v.event_date == date(2026, 11, 5)
+    assert v.value == 350.0
 
 
 def test_deleting_that_expense_puts_the_money_back_on_the_current_balance():
