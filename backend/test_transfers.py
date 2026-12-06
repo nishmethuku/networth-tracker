@@ -365,3 +365,11 @@ def test_statement_events_offer_buys_so_history_can_name_them(client):
     assert r.status_code == 201, r.get_json()
     events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
     assert ("Bought 10 ACME", -250.0, "2026-11-17") in [(e["description"], e["amount"], e["date"]) for e in events]
+
+
+def test_transactions_balance_rows_carry_what_they_changed(client):
+    bank = cash_account_today(client, "Change Bank", 500)
+    assert a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": date.today().isoformat(), "value": 460}).status_code == 201
+    rows = a(client, "get", "/transactions?account=bank").get_json()
+    changes = [r["change"] for r in rows if r["holding_id"] == bank]
+    assert -40.0 in changes and None in changes

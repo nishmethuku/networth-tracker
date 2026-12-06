@@ -358,6 +358,7 @@ export default function Transactions() {
                         {t.assetType === "cash_flow" && t.paidFrom
                           ? `${t.transactionType === "income" ? "Into" : "Paid from"} ${t.paidFrom}`
                           : getAssetTypeLabel(t.assetType)}
+                        {t.transactionType === "balance_update" ? ` · Balance ${formatCurrencyForDisplay(t.pricePerUnit, t.currency)}` : ""}
                       </div>
                     </td>
                     <td
@@ -380,12 +381,25 @@ export default function Transactions() {
                     <td style={{ padding: "0.75rem 0.5rem", fontFamily: "var(--font-mono)" }}>
                       {isShareChangeTransactionType(t.transactionType)
                         ? "-"
-                        : formatCurrencyForDisplay(t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
+                        : t.transactionType === "balance_update"
+                          ? "-"
+                          : formatCurrencyForDisplay(t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
                     </td>
                     <td style={{ padding: "0.75rem 0.5rem", fontFamily: "var(--font-mono)", fontWeight: 600 }}>
-                      {isShareChangeTransactionType(t.transactionType)
-                        ? "-"
-                        : formatCurrencyForDisplay(t.quantity * t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
+                      {isShareChangeTransactionType(t.transactionType) ? (
+                        "-"
+                      ) : t.transactionType === "balance_update" ? (
+                        t.change == null ? (
+                          "Opening balance"
+                        ) : (
+                          <span style={{ color: t.change < 0 ? "var(--danger)" : "var(--success)" }}>
+                            {t.change < 0 ? "−" : "+"}
+                            {formatCurrencyForDisplay(Math.abs(t.change), t.currency, { alwaysCents: true })}
+                          </span>
+                        )
+                      ) : (
+                        formatCurrencyForDisplay(t.quantity * t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })
+                      )}
                     </td>
                     <td style={{ padding: "0.75rem 0.5rem", whiteSpace: "nowrap" }}>
                       {isReadOnlyTransaction(t) ? (

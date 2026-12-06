@@ -44,6 +44,7 @@ from .holdings_service import (
     list_holdings_with_metrics,
     sells_more_than_held,
     to_summary,
+    valuation_order,
 )
 from .household_service import (
     can_edit_household,
@@ -911,9 +912,21 @@ def create_app():
                         "holding_name": label, "holding_symbol": None, "asset_type": "cash_flow", "country": None,
                     })
 
+        # What each balance entry changed: the balance minus the one before it for that account.
+        balance_change = {}
+        if balance_rows:
+            by_holding = {}
+            for v in HoldingValuation.query.filter(HoldingValuation.holding_id.in_({v.holding_id for v in balance_rows})).all():
+                by_holding.setdefault(v.holding_id, []).append(v)
+            for vals in by_holding.values():
+                vals.sort(key=valuation_order)
+                for i, v in enumerate(vals):
+                    balance_change[v.id] = (v.value - vals[i - 1].value) if i else None
+
         def _balance_dict(v):
             holding = holdings_by_id.get(v.holding_id)
             return {
+                "change": balance_change.get(v.id),
                 "id": f"balance-{v.id}",
                 "holding_id": v.holding_id,
                 "transaction_type": "balance_update",
