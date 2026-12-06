@@ -1,5 +1,10 @@
 # Changelog
 
+## Purchase date on balance history
+
+- Balance history on the account page and the Transactions page now shows the date of the purchase or expense, not the day it was typed into the app. Entries made before this update keep their old dates.
+- Buying a stock names it in the account history ("Bought 62 AMZN") instead of "Used to fund a purchase".
+
 ## Target tracking, stress test upside, net worth percentages
 
 - New home page card "How you are doing vs your target": net worth now, the target for this month (100 crore by 1 June 2030, worked backwards at 1.426% a month), how far ahead or behind, planned versus real change this month, and a month by month table.

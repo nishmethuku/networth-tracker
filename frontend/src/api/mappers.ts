@@ -175,6 +175,7 @@ export interface Valuation {
   id: number;
   holdingId: number;
   valuationDate: string;
+  eventDate: string | null;
   value: number;
   currency: string;
   notes: string;
@@ -187,6 +188,7 @@ export function mapValuation(v: any): Valuation | null {
     id: v.id,
     holdingId: v.holding_id,
     valuationDate: v.valuation_date,
+    eventDate: v.event_date ?? null,
     value: safeNumber(v.value),
     currency: v.currency ?? "USD",
     notes: v.notes ?? "",

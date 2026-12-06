@@ -673,7 +673,7 @@ def create_app():
             try:
                 funding_valuation = build_funding_valuation(
                     source_holding, source_valuations, total_cost, tx.currency, tx.transaction_date, g.user_id, require_funds=True,
-                    apply_to_current=True,
+                    apply_to_current=True, notes=f"Bought {tx.quantity:g} {holding.symbol or holding.name}",
                 )
             except ValueError as e:
                 db.session.rollback()
@@ -878,7 +878,7 @@ def create_app():
                 "id": f"balance-{v.id}",
                 "holding_id": v.holding_id,
                 "transaction_type": "balance_update",
-                "transaction_date": v.valuation_date.isoformat(),
+                "transaction_date": (v.event_date or v.valuation_date).isoformat(),
                 "quantity": 1,
                 "price_per_unit": v.value,
                 "currency": v.currency,

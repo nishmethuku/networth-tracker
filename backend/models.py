@@ -178,6 +178,9 @@ class HoldingValuation(db.Model):
     value = db.Column(db.Numeric(18, 4, asdecimal=False), nullable=False)
     currency = db.Column(db.String(8), nullable=False)
     notes = db.Column(db.Text)
+    # The date of the purchase, expense or deposit that caused this balance. valuation_date keeps the
+    # day the balance took effect (so running balances stay in order); this is what the user sees.
+    event_date = db.Column(db.Date)
     created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow)
 
     def to_dict(self):
@@ -186,6 +189,7 @@ class HoldingValuation(db.Model):
             "holding_id": self.holding_id,
             "user_id": str(self.user_id),
             "valuation_date": self.valuation_date.isoformat(),
+            "event_date": self.event_date.isoformat() if self.event_date else None,
             "value": self.value,
             "currency": self.currency,
             "notes": self.notes,

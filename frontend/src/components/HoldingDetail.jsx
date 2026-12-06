@@ -595,7 +595,7 @@ export default function HoldingDetail() {
                   <tbody>
                     {statementRows.map(({ v, change, label }) => (
                       <tr key={v.id} style={{ borderBottom: "1px solid var(--border-light)" }}>
-                        <td style={{ padding: "0.6rem" }}>{formatDateISO(v.valuationDate)}</td>
+                        <td style={{ padding: "0.6rem" }}>{formatDateISO(v.eventDate || v.valuationDate)}</td>
                         <td style={{ padding: "0.6rem", color: "var(--text-secondary)" }}>{label}</td>
                         <td
                           style={{

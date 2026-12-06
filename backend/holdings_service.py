@@ -249,6 +249,7 @@ def build_funding_valuation(
     # itself doesn't exist yet (see smart_import_service.py).
     prior = [v for v in existing_valuations if v.valuation_date <= on_date]
     baseline = max(prior, key=valuation_order).value if prior else 0.0
+    event_date = on_date
     if apply_to_current:
         # Live entries (an expense or income logged in the app) must change the balance the account
         # shows now, even when the entry is dated earlier than the newest recorded balance.
@@ -266,6 +267,7 @@ def build_funding_valuation(
         holding_id=source_holding.id,
         user_id=acting_user_id,
         valuation_date=on_date,
+        event_date=event_date,
         value=baseline - converted_amount,
         currency=source_holding.currency,
         notes=notes,
@@ -302,6 +304,7 @@ def build_deposit_valuation(
     # build_funding_valuation above.
     prior = [v for v in existing_valuations if v.valuation_date <= on_date]
     starting_value = max(prior, key=valuation_order).value if prior else 0.0
+    event_date = on_date
     if apply_to_current and existing_valuations:
         newest = max(existing_valuations, key=valuation_order)
         starting_value = newest.value
@@ -312,6 +315,7 @@ def build_deposit_valuation(
         holding_id=target_holding.id,
         user_id=acting_user_id,
         valuation_date=on_date,
+        event_date=event_date,
         value=starting_value + converted_amount,
         currency=target_holding.currency,
         notes=notes,
