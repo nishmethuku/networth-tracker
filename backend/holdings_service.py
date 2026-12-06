@@ -247,16 +247,38 @@ def build_funding_valuation(
     # *later* than on_date (nothing known yet at that point), matching
     # the same "seed a new account at 0" convention used when the account
     # itself doesn't exist yet (see smart_import_service.py).
-    prior = [v for v in existing_valuations if v.valuation_date <= on_date]
-    baseline = max(prior, key=valuation_order).value if prior else 0.0
+    converted_amount = price_service.convert(amount, amount_currency, source_holding.currency)
     event_date = on_date
     if apply_to_current:
-        # Live entries (an expense or income logged in the app) must change the balance the account
-        # shows now, even when the entry is dated earlier than the newest recorded balance.
-        newest = max(existing_valuations, key=valuation_order)
-        baseline = newest.value
-        on_date = max(on_date, newest.valuation_date)
-    converted_amount = price_service.convert(amount, amount_currency, source_holding.currency)
+        # A live entry (an expense, a buy, a transfer logged in the app) is dated when it happened.
+        # It is recorded on that date, and every balance recorded after it moves by the same amount,
+        # so a backdated entry changes the balance the account shows now and the history stays in step.
+        # A date before the account's first balance is recorded on that first day.
+        current_balance = max(existing_valuations, key=valuation_order).value
+        on_date = max(on_date, min(v.valuation_date for v in existing_valuations))
+        baseline = max((v for v in existing_valuations if v.valuation_date <= on_date), key=valuation_order).value
+        if require_funds and converted_amount > current_balance + 0.005:
+            raise ValueError(
+                f"Not enough in {source_holding.name}: it holds {current_balance:,.2f} {source_holding.currency} "
+                f"and this needs {converted_amount:,.2f}. Check the amount, or update the balance first."
+            )
+        for v in existing_valuations:
+            if v.valuation_date > on_date:
+                v.value = v.value - converted_amount
+        made = HoldingValuation(
+            holding_id=source_holding.id,
+            user_id=acting_user_id,
+            valuation_date=on_date,
+            event_date=event_date,
+            value=baseline - converted_amount,
+            currency=source_holding.currency,
+            notes=notes,
+        )
+        made.balance_now = current_balance - converted_amount
+        return made
+
+    prior = [v for v in existing_valuations if v.valuation_date <= on_date]
+    baseline = max(prior, key=valuation_order).value if prior else 0.0
     if require_funds and converted_amount > baseline + 0.005:
         raise ValueError(
             f"Not enough in {source_holding.name}: it holds {baseline:,.2f} {source_holding.currency} "
@@ -302,16 +324,22 @@ def build_deposit_valuation(
 
     # Same "balance as of on_date, not the latest overall" reasoning as
     # build_funding_valuation above.
-    prior = [v for v in existing_valuations if v.valuation_date <= on_date]
-    starting_value = max(prior, key=valuation_order).value if prior else 0.0
-    event_date = on_date
-    if apply_to_current and existing_valuations:
-        newest = max(existing_valuations, key=valuation_order)
-        starting_value = newest.value
-        on_date = max(on_date, newest.valuation_date)
     converted_amount = price_service.convert(amount, amount_currency, target_holding.currency)
+    event_date = on_date
+    balance_now = None
+    if apply_to_current and existing_valuations:
+        # Same rule as build_funding_valuation: recorded on its own date, later balances move with it.
+        balance_now = max(existing_valuations, key=valuation_order).value + converted_amount
+        on_date = max(on_date, min(v.valuation_date for v in existing_valuations))
+        starting_value = max((v for v in existing_valuations if v.valuation_date <= on_date), key=valuation_order).value
+        for v in existing_valuations:
+            if v.valuation_date > on_date:
+                v.value = v.value + converted_amount
+    else:
+        prior = [v for v in existing_valuations if v.valuation_date <= on_date]
+        starting_value = max(prior, key=valuation_order).value if prior else 0.0
 
-    return HoldingValuation(
+    made = HoldingValuation(
         holding_id=target_holding.id,
         user_id=acting_user_id,
         valuation_date=on_date,
@@ -320,6 +348,8 @@ def build_deposit_valuation(
         currency=target_holding.currency,
         notes=notes,
     )
+    made.balance_now = balance_now
+    return made
 
 
 def get_holding_metrics(

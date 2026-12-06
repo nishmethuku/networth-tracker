@@ -337,7 +337,7 @@ def register(app, h):
                 source = get_authorized_holding(entry.funding_holding_id, require_write=True)
                 valuations = HoldingValuation.query.filter_by(holding_id=source.id).all()
                 refund = build_deposit_valuation(
-                    source, valuations, amount, currency, date.today(), acting_user_id, notes="Put back after editing an expense", apply_to_current=True,
+                    source, valuations, amount, currency, entry.entry_date, acting_user_id, notes="Put back after editing an expense", apply_to_current=True,
                 )
                 db.session.add(refund)
                 done["funding_source"] = refund.to_dict()
@@ -345,7 +345,7 @@ def register(app, h):
             target = get_authorized_holding(entry.deposit_target_holding_id, require_write=True)
             if target.asset_type == "cash":
                 valuations = HoldingValuation.query.filter_by(holding_id=target.id).all()
-                draw = build_funding_valuation(target, valuations, amount, currency, date.today(), acting_user_id, apply_to_current=True)
+                draw = build_funding_valuation(target, valuations, amount, currency, entry.entry_date, acting_user_id, apply_to_current=True)
                 db.session.add(draw)
                 done["deposit_target"] = draw.to_dict()
         entry.charged_liability_id = None
@@ -490,7 +490,7 @@ def register(app, h):
                                 valuations = HoldingValuation.query.filter_by(holding_id=source.id).all()
                                 builder = build_funding_valuation if delta > 0 else build_deposit_valuation
                                 kwargs = {"apply_to_current": True} if delta > 0 else {"notes": "Adjusted after editing an entry", "apply_to_current": True}
-                                valuation = builder(source, valuations, abs(delta), source.currency, date.today(), g.user_id, **kwargs)
+                                valuation = builder(source, valuations, abs(delta), source.currency, entry.entry_date, g.user_id, **kwargs)
                                 db.session.add(valuation)
                                 adjusted["funding_source" if entry.funding_holding_id else "deposit_target"] = valuation.to_dict()
         except HTTPException:
@@ -537,7 +537,7 @@ def register(app, h):
                     source = get_authorized_holding(entry.funding_holding_id, require_write=True)
                     valuations = HoldingValuation.query.filter_by(holding_id=source.id).all()
                     refund = build_deposit_valuation(
-                        source, valuations, entry.amount, entry.currency, date.today(), g.user_id,
+                        source, valuations, entry.amount, entry.currency, entry.entry_date, g.user_id,
                         notes="Put back after deleting an expense", apply_to_current=True,
                     )
                     db.session.add(refund)

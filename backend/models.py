@@ -191,6 +191,8 @@ class HoldingValuation(db.Model):
             "valuation_date": self.valuation_date.isoformat(),
             "event_date": self.event_date.isoformat() if self.event_date else None,
             "value": self.value,
+            # What the account holds now, set when a backdated entry was just recorded (its own value is as of its date).
+            "balance_now": getattr(self, "balance_now", None),
             "currency": self.currency,
             "notes": self.notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,

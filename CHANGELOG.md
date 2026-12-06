@@ -1,5 +1,12 @@
 # Changelog
 
+## Backdated entries fix the whole balance history
+
+- An expense, buy, transfer, income or card payment dated in the past is recorded on its own date, and every balance recorded after it moves by the same amount. The balance the account shows now changes too, and the history stays consistent.
+- Deleting or editing such an entry reverses it on its own date, so later balances go back as they were.
+- A date before an account's first recorded balance is recorded on that first day.
+- Entries made before this update are not rewritten.
+
 ## BSE stock prices
 
 - Stocks held by their six digit BSE code (like 524717) now get a live price. Yahoo has no listing for many of them, so the price now also comes from BSE's own quote service, with Google Finance as a backup.
