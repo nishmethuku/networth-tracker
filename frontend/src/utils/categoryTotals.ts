@@ -16,29 +16,41 @@ export interface CategoryRow {
   sharePct: number;
 }
 
-/** First day (YYYY-MM-DD) of the month, quarter or year that contains `today`. */
-export function periodStart(today: string, period: CategoryPeriod): string {
-  const year = today.slice(0, 4);
-  const month = Number(today.slice(5, 7));
-  if (period === "year") return `${year}-01-01`;
-  if (period === "quarter") return `${year}-${String(Math.floor((month - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
-  return `${year}-${String(month).padStart(2, "0")}-01`;
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
 }
 
-/** Totals per category for expenses or income from the start of the period until today, biggest first. Card payments are left out of expenses so nothing is counted twice. */
+function lastDay(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** First and last day (YYYY-MM-DD) of the month, quarter or year that contains `anchor`. */
+export function periodRange(anchor: string, period: CategoryPeriod): { start: string; end: string } {
+  const year = Number(anchor.slice(0, 4));
+  const month = Number(anchor.slice(5, 7));
+  if (period === "year") return { start: `${year}-01-01`, end: `${year}-12-31` };
+  if (period === "quarter") {
+    const first = Math.floor((month - 1) / 3) * 3 + 1;
+    const last = first + 2;
+    return { start: `${year}-${pad(first)}-01`, end: `${year}-${pad(last)}-${pad(lastDay(year, last))}` };
+  }
+  return { start: `${year}-${pad(month)}-01`, end: `${year}-${pad(month)}-${pad(lastDay(year, month))}` };
+}
+
+/** Totals per category for expenses or income in the month, quarter or year that contains `anchor`, biggest first. Card payments are left out of expenses so nothing is counted twice. */
 export function categoryTotals(
   entries: CategoryEntry[] | null | undefined,
   type: "expense" | "income",
   period: CategoryPeriod,
-  today: string,
+  anchor: string,
   currency: string,
 ): { rows: CategoryRow[]; total: number } {
-  const start = periodStart(today, period);
+  const { start, end } = periodRange(anchor, period);
   const sums = new Map<string, number>();
   let total = 0;
   for (const e of entries ?? []) {
     if (e.entryType !== type || e.currency !== currency) continue;
-    if (e.entryDate < start || e.entryDate > today) continue;
+    if (e.entryDate < start || e.entryDate > end) continue;
     if (type === "expense" && isNonSpendingCategory(e.category)) continue;
     sums.set(e.category, (sums.get(e.category) ?? 0) + e.amount);
     total += e.amount;

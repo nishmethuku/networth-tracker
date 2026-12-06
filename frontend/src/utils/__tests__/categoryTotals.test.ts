@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryTotals, periodStart } from "../categoryTotals";
+import { categoryTotals, periodRange } from "../categoryTotals";
 
 const e = (entryType: string, entryDate: string, amount: number, category: string, currency = "USD") => ({
   entryType,
@@ -10,11 +10,13 @@ const e = (entryType: string, entryDate: string, amount: number, category: strin
 });
 
 describe("categoryTotals", () => {
-  it("finds the start of the month, quarter and year", () => {
-    expect(periodStart("2026-12-06", "month")).toBe("2026-12-01");
-    expect(periodStart("2026-12-06", "quarter")).toBe("2026-10-01");
-    expect(periodStart("2026-05-20", "quarter")).toBe("2026-04-01");
-    expect(periodStart("2026-12-06", "year")).toBe("2026-01-01");
+  it("finds the first and last day of the month, quarter and year", () => {
+    expect(periodRange("2026-12-06", "month")).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    expect(periodRange("2026-09-15", "month")).toEqual({ start: "2026-09-01", end: "2026-09-30" });
+    expect(periodRange("2026-02-10", "month").end).toBe("2026-02-28");
+    expect(periodRange("2026-12-06", "quarter")).toEqual({ start: "2026-10-01", end: "2026-12-31" });
+    expect(periodRange("2026-05-20", "quarter")).toEqual({ start: "2026-04-01", end: "2026-06-30" });
+    expect(periodRange("2026-12-06", "year")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
   });
 
   it("adds up each category for the chosen period, biggest first", () => {
@@ -34,6 +36,8 @@ describe("categoryTotals", () => {
       ["travel", 50],
     ]);
     expect(quarter.total).toBe(450);
+    const september = categoryTotals(entries, "expense", "month", "2026-09-10", "USD");
+    expect(september.rows.map((r) => [r.category, r.amount])).toEqual([["travel", 999]]);
     const income = categoryTotals(entries, "income", "year", "2026-12-06", "USD");
     expect(income.rows).toEqual([{ category: "salary", amount: 5000, sharePct: 100 }]);
   });

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import Card from "../Card";
 import { fetchBudgetEntries } from "../../api";
-import { categoryTotals, periodStart } from "../../utils/categoryTotals";
+import { categoryTotals } from "../../utils/categoryTotals";
 import { getBudgetCategoryLabel } from "../../constants/enums";
 import { formatCurrencyForDisplay, todayISO } from "../../utils/formatters";
 
@@ -52,16 +52,42 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
   const [type, setType] = useState("expense");
   const [period, setPeriod] = useState("month");
   const today = todayISO();
-  // Always fetch from the start of the year so switching between month, quarter and year needs no new request.
-  const since = periodStart(today, "year");
+  // Any date inside the month, quarter or year being looked at. It starts on today.
+  const [anchor, setAnchor] = useState(today);
+  // Every entry is fetched once, so switching to any past month, quarter or year needs no new request.
   const { data } = useQuery({
-    queryKey: ["budget-entries", householdId, "from", since],
-    queryFn: () => fetchBudgetEntries({ householdId, dateFrom: since }),
+    queryKey: ["budget-entries", householdId, "all"],
+    queryFn: () => fetchBudgetEntries({ householdId }),
     staleTime: 30_000,
   });
-  const { rows, total } = useMemo(() => categoryTotals(data, type, period, today, currency), [data, type, period, today, currency]);
+  const { rows, total } = useMemo(() => categoryTotals(data, type, period, anchor, currency), [data, type, period, anchor, currency]);
+  const thisYear = Number(today.slice(0, 4));
+  const firstYear = Math.min(thisYear, ...(data || []).map((e) => Number(e.entryDate.slice(0, 4))).filter(Boolean));
+  const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
+  const anchorYear = Number(anchor.slice(0, 4));
+  const anchorQuarter = Math.floor((Number(anchor.slice(5, 7)) - 1) / 3) + 1;
+  const isCurrent =
+    period === "month"
+      ? anchor.slice(0, 7) === today.slice(0, 7)
+      : period === "quarter"
+        ? anchorYear === thisYear && anchorQuarter === Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1
+        : anchorYear === thisYear;
+  const pickerStyle = {
+    padding: "0.35rem 0.5rem",
+    fontSize: "0.8125rem",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius)",
+    background: "var(--card)",
+    color: "var(--text)",
+  };
   const money = (v) => formatCurrencyForDisplay(v, currency, { includeCode: false });
-  const noun = PERIODS.find((p) => p.value === period).noun;
+  const noun = isCurrent
+    ? PERIODS.find((p) => p.value === period).noun
+    : period === "month"
+      ? `in ${new Date(`${anchor.slice(0, 7)}-01T00:00:00`).toLocaleString("en-US", { month: "long", year: "numeric" })}`
+      : period === "quarter"
+        ? `in Q${anchorQuarter} ${anchorYear}`
+        : `in ${anchorYear}`;
   const typeLabel = type === "expense" ? "Expenses" : "Income";
 
   return (
@@ -72,6 +98,63 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", margin: "0.5rem 0 0.75rem" }}>
         <Choice options={TYPES} value={type} onChange={setType} label="Expenses or income" />
         <Choice options={PERIODS} value={period} onChange={setPeriod} label="Time period" />
+        {period === "month" && (
+          <input
+            type="month"
+            aria-label="Choose month"
+            value={anchor.slice(0, 7)}
+            max={today.slice(0, 7)}
+            onChange={(e) => e.target.value && setAnchor(`${e.target.value}-01`)}
+            style={pickerStyle}
+          />
+        )}
+        {period === "quarter" && (
+          <>
+            <select
+              aria-label="Choose quarter"
+              value={anchorQuarter}
+              onChange={(e) => setAnchor(`${anchorYear}-${String((Number(e.target.value) - 1) * 3 + 1).padStart(2, "0")}-01`)}
+              style={pickerStyle}
+            >
+              {[1, 2, 3, 4].map((q) => (
+                <option key={q} value={q}>
+                  Q{q}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Choose year"
+              value={anchorYear}
+              onChange={(e) => setAnchor(`${e.target.value}-${anchor.slice(5)}`)}
+              style={pickerStyle}
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        {period === "year" && (
+          <select
+            aria-label="Choose year"
+            value={anchorYear}
+            onChange={(e) => setAnchor(`${e.target.value}-${anchor.slice(5)}`)}
+            style={pickerStyle}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        )}
+        {!isCurrent && (
+          <button type="button" onClick={() => setAnchor(today)} style={{ ...pickerStyle, cursor: "pointer" }}>
+            Back to now
+          </button>
+        )}
       </div>
       {rows.length === 0 ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
