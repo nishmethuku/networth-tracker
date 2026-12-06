@@ -39,13 +39,17 @@ async function mockEntries(page: import("@playwright/test").Page) {
   });
 }
 
-test("the dashboard shows a Spending card and its button opens quick add", async ({ mockedPage: page }) => {
+test("the dashboard shows expenses by category, switchable by period, and the Expense button opens quick add", async ({ mockedPage: page }) => {
   await mockBackend(page, { dashboard: populatedDashboard, holdings: [sampleHolding] });
   await mockEntries(page);
   await page.goto("/");
-  await expect(page.getByLabel("Latest expenses")).toContainText("Lunch");
+  await expect(page.getByText("Expenses by category")).toBeVisible();
   await expect(page.getByText("Card payments are left out so nothing is counted twice")).toBeVisible();
-  await page.getByRole("button", { name: "+ Add expense" }).click();
+  await page.getByRole("button", { name: "Yearly" }).click();
+  await expect(page.getByRole("button", { name: "Yearly" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Income" }).click();
+  await expect(page.getByText("Income by category")).toBeVisible();
+  await page.getByRole("button", { name: "+ Expense" }).first().click();
   await expect(page.getByRole("dialog", { name: "Add expense" })).toBeVisible();
 });
 
@@ -93,7 +97,5 @@ test("Expenses has a calendar you can tap, and search across months", async ({ m
   await page.keyboard.press("/");
   await expect(page.getByLabel("Search expenses")).toBeFocused();
   await page.getByLabel("Search expenses").fill("pizza");
-  await expect(page.getByText("Old pizza")).toHaveCount(0);
-  await page.getByLabel("Search all months").check();
   await expect(page.getByText("Old pizza")).toBeVisible();
 });

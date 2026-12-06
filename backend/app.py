@@ -832,7 +832,7 @@ def create_app():
                     db.func.lower(db.func.coalesce(BudgetEntry.description, "")).contains(search),
                 ))
             if flow_kind != "transfer":
-                card_names = {l.id: l.name for l in Liability.query.filter_by(user_id=g.user_id).all()}
+                card_names = {lb.id: lb.name for lb in Liability.query.filter_by(user_id=g.user_id).all()}
                 entry_q = entry_q.order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
                 if page_param:
                     entry_total = entry_q.count()
