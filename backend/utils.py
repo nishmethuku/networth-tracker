@@ -10,6 +10,7 @@ import concurrent.futures
 import importlib.util
 import logging
 import os
+import re
 from datetime import date, timedelta
 from time import time
 
@@ -334,6 +335,45 @@ def _get_price_from_yahoo(ticker: str):
     return get_historical_price_from_yahoo(ticker, date.today())
 
 
+_BSE_CODE = re.compile(r"^(\d{6})\.BO$")
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "application/json, text/html;q=0.9",
+}
+
+
+def _get_price_from_bse(code: str):
+    """Last traded price for a six digit BSE code from BSE's own quote service. Yahoo has no listing
+    for many BSE-only companies (it answers 404 for 524717.BO), so this is the way to price them."""
+    try:
+        response = requests.get(
+            "https://api.bseindia.com/BseIndiaAPI/api/getScripHeaderData/w",
+            params={"Debtflag": "", "scripcode": code, "seriesid": ""},
+            headers={**_BROWSER_HEADERS, "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        ltp = (response.json().get("CurrRate") or {}).get("LTP")
+        price = float(str(ltp).replace(",", "")) if ltp not in (None, "") else None
+        return price if price and price > 0 else None
+    except Exception as exc:
+        logger.info("BSE price fetch failed for %s: %s", code, exc)
+        return None
+
+
+def _get_price_from_google_finance(code: str):
+    """Same lookup from Google Finance's public quote page, as a second source for BSE codes."""
+    try:
+        response = requests.get(f"https://www.google.com/finance/quote/{code}:BOM", headers=_BROWSER_HEADERS, timeout=6)
+        response.raise_for_status()
+        match = re.search(r'data-last-price="([\d.,]+)"', response.text)
+        price = float(match.group(1).replace(",", "")) if match else None
+        return price if price and price > 0 else None
+    except Exception as exc:
+        logger.info("Google Finance price fetch failed for %s: %s", code, exc)
+        return None
+
+
 def get_current_stock_price(ticker: str, asset_type: str = None):
     """
     Get current stock price or mutual fund NAV with optimized fallback chain and caching.
@@ -413,6 +453,11 @@ def _fetch_price_with_fallbacks(ticker: str, asset_type: str = None):
 
         # No price found for NSE stock
         return None
+
+    # Six digit BSE codes (524717.BO): Yahoo first, then BSE's own quote service, then Google Finance.
+    bse = _BSE_CODE.match(ticker)
+    if bse:
+        return _get_price_from_yahoo(ticker) or _get_price_from_bse(bse.group(1)) or _get_price_from_google_finance(bse.group(1))
 
     # For US and other non-NSE stocks:
     # 1) Try Finnhub FIRST (primary for US stocks if API key is set)

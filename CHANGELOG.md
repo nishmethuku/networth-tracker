@@ -1,5 +1,9 @@
 # Changelog
 
+## BSE stock prices
+
+- Stocks held by their six digit BSE code (like 524717) now get a live price. Yahoo has no listing for many of them, so the price now also comes from BSE's own quote service, with Google Finance as a backup.
+
 ## Balance rows show the change
 
 - On the Transactions page, balance rows show what changed (for example −$277.00) and the balance after it in the line under the account name, instead of repeating the balance in both Price and Total.
