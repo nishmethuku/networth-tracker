@@ -645,8 +645,8 @@ function LiabilityRow({ liability, displayCurrency, onEdit, onDelete }) {
                 textDecoration: "underline dotted",
               }}
             >
-              {showHistory ? "▾ " : "▸ "}
-              {liability.name}
+              <span aria-hidden="true">{showHistory ? "▾ " : "▸ "}</span>
+              <span>{liability.name}</span>
             </button>
           </div>
           <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>

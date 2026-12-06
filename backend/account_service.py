@@ -22,7 +22,6 @@ from .budget_service import ensure_seeded
 from .models import (
     Account,
     AccountTransfer,
-    LiabilityPayment,
     AllocationTarget,
     AuditEvent,
     BudgetCategory,
@@ -34,6 +33,7 @@ from .models import (
     HoldingTransaction,
     HoldingValuation,
     Liability,
+    LiabilityPayment,
     LinkedConnection,
     Milestone,
     NetWorthSnapshot,
