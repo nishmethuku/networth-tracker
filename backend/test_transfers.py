@@ -324,3 +324,13 @@ def test_transaction_pages_walk_every_entry_once_newest_first(client):
         dates += [t["transaction_date"] for t in got["items"]]
     assert len(seen) == 7 and len(set(seen)) == 7
     assert dates == sorted(dates, reverse=True)
+
+
+def test_statement_events_and_card_filter(client):
+    """The account statement lists what used the account; the Transactions card filter answers."""
+    bank = cash_account_today(client, "Stmt Bank", 500)
+    other = cash_account_today(client, "Stmt Other", 100)
+    assert move(client, bank, other, 40).status_code == 201
+    events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
+    assert [(e["description"], e["amount"]) for e in events] == [("Transfer to Stmt Other", -40.0)]
+    assert a(client, "get", "/transactions?asset_type=card").status_code == 200

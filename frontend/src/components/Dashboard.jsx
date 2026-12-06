@@ -20,13 +20,11 @@ import GoalsCard from "./dashboard/GoalsCard";
 import EmergencyFundCard from "./dashboard/EmergencyFundCard";
 const MoverHeatGrid = lazy(() => import("./dashboard/MoverHeatGrid"));
 const ReturnsByTypeChart = lazy(() => import("./dashboard/ReturnsByTypeChart"));
-const CagrHistogram = lazy(() => import("./dashboard/CagrHistogram"));
 import StressTestCard from "./dashboard/StressTestCard";
 import MoneyHealthCard from "./dashboard/MoneyHealthCard";
 import ChangeOverTimeCard from "./dashboard/ChangeOverTimeCard";
 import SavingsRateCard from "./dashboard/SavingsRateCard";
 import FinancialIndependenceCard from "./dashboard/FinancialIndependenceCard";
-import SpendingCategoriesCard from "./dashboard/SpendingCategoriesCard";
 import { historyToCsv } from "../utils/historyCsv";
 import ProjectionCard from "./dashboard/ProjectionCard";
 import NeedsAttentionCard from "./dashboard/NeedsAttentionCard";
@@ -35,7 +33,7 @@ import GettingStartedCard from "./dashboard/GettingStartedCard";
 import { CURRENCIES } from "../constants/enums";
 import HoldingTypeGuide from "./HoldingTypeGuide";
 import WhatMovedCard from "./dashboard/WhatMovedCard";
-import SpendingCard from "./dashboard/SpendingCard";
+import CategoryBreakdownCard from "./dashboard/CategoryBreakdownCard";
 import ComingUpCard from "./dashboard/ComingUpCard";
 import PriceFreshnessNote from "./dashboard/PriceFreshnessNote";
 import InfoTip from "./InfoTip";
@@ -46,7 +44,6 @@ import AnimatedNumber from "./AnimatedNumber";
 import { fetchDashboard, fetchNetWorthHistory, fetchHoldings, fetchBenchmark, fetchGoals, ApiError } from "../api";
 import { formatCurrencyCompact, formatPercent, todayISO } from "../utils/formatters";
 import { netWorthChange } from "../utils/netWorthChange";
-import { groupBuyValueAndGain } from "../utils/holdingReturns";
 
 const CONCENTRATION_THRESHOLD_PCT = 25;
 const BENCHMARKS = [
@@ -171,8 +168,6 @@ export default function Dashboard() {
     () => (dashboard ? netWorthChange(history, dashboard.totalNetWorth, 30, todayISO()) : null),
     [history, dashboard],
   );
-
-  const buyValueSummary = useMemo(() => groupBuyValueAndGain(holdings || []), [holdings]);
 
   const concentratedHoldings = useMemo(() => {
     const totalValue = (holdings || []).reduce((sum, h) => sum + (h.displayValue || 0), 0);
@@ -314,43 +309,6 @@ export default function Dashboard() {
                 subtitle="Mortgages, loans, credit cards"
               />
             )}
-            {buyValueSummary.buyValue != null && (
-              <Card
-                title="Total Buy Value"
-                value={formatCurrencyCompact(buyValueSummary.buyValue, currency)}
-                subtitle={
-                  buyValueSummary.gainAmount != null
-                    ? `${buyValueSummary.gainAmount >= 0 ? "+" : ""}${formatCurrencyCompact(buyValueSummary.gainAmount, currency)}${
-                        // A $0 buy value (e.g. a gifted position with no cost basis)
-                        // would otherwise divide by zero into "+Infinity%"/"NaN%".
-                        buyValueSummary.buyValue > 0
-                          ? ` (${buyValueSummary.gainAmount >= 0 ? "+" : ""}${((buyValueSummary.gainAmount / buyValueSummary.buyValue) * 100).toFixed(1)}%)`
-                          : ""
-                      } overall`
-                    : "What you originally paid for what you still hold"
-                }
-              />
-            )}
-            <Card
-              title={
-                <>
-                  {t("dashboard.unrealizedGains")}
-                  <InfoTip term="unrealized" />
-                </>
-              }
-              value={formatCurrencyCompact(dashboard.unrealizedGain, currency)}
-              subtitle={t("dashboard.unrealizedGainsSubtitle")}
-            />
-            <Card
-              title={
-                <>
-                  {t("dashboard.realizedGains")}
-                  <InfoTip term="realized" />
-                </>
-              }
-              value={formatCurrencyCompact(dashboard.realizedGain, currency)}
-              subtitle={t("dashboard.realizedGainsSubtitle")}
-            />
             {dashboard.portfolioXirr != null && (
               <Card
                 title={
@@ -498,7 +456,7 @@ export default function Dashboard() {
 
           {show("spending") && (
             <div style={{ marginBottom: "1.5rem" }}>
-              <SpendingCard currency={currency} householdId={currentHouseholdId} />
+              <CategoryBreakdownCard currency={currency} householdId={currentHouseholdId} />
             </div>
           )}
 
@@ -536,12 +494,6 @@ export default function Dashboard() {
             {show("independence") && (
               <div className="dash-cell">
                 <FinancialIndependenceCard netWorth={dashboard.totalNetWorth} currency={currency} householdId={currentHouseholdId} />
-              </div>
-            )}
-
-            {show("categories") && (
-              <div className="dash-cell">
-                <SpendingCategoriesCard currency={currency} householdId={currentHouseholdId} />
               </div>
             )}
 
@@ -588,26 +540,6 @@ export default function Dashboard() {
                 <ErrorBoundary mode="section" fallbackMessage="Couldn't compute returns by asset type.">
                   <ChartBoundary>
                     <ReturnsByTypeChart holdings={holdings} />
-                  </ChartBoundary>
-                </ErrorBoundary>
-              </Card>
-            </div>
-          )}
-
-          {show("cagr") && (
-            <div style={{ marginBottom: "1.5rem" }}>
-              <Card
-                title={
-                  <>
-                    CAGR by Holding
-                    <InfoTip term="cagr" />
-                  </>
-                }
-                subtitle="Annualized return (XIRR) per holding, plus your overall portfolio CAGR"
-              >
-                <ErrorBoundary mode="section" fallbackMessage="Couldn't compute CAGR by holding.">
-                  <ChartBoundary>
-                    <CagrHistogram holdings={holdings} portfolioXirr={dashboard.portfolioXirr} />
                   </ChartBoundary>
                 </ErrorBoundary>
               </Card>

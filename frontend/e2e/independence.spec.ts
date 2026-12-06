@@ -7,8 +7,7 @@ test("Dashboard shows financial independence, spending categories and CSV downlo
   await expect(page.getByText(/demo mode/i).first()).toBeVisible();
   await expect(page.getByText("Financial independence").first()).toBeVisible();
   await expect(page.getByRole("progressbar", { name: /financial independence/i })).toBeVisible();
-  await expect(page.getByText("Where your spending goes")).toBeVisible();
-  await expect(page.getByText("Housing", { exact: true })).toBeVisible();
+  await expect(page.getByText("Expenses by category")).toBeVisible();
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /download history/i }).click();

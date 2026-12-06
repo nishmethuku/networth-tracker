@@ -268,7 +268,7 @@ def get_historical_price_from_yahoo(ticker: str, target_date: date):
 
 
 
-def _get_price_from_mftool(scheme_code: str):
+def _nav_from_mftool_library(scheme_code: str):
     """
     Get current NAV (Net Asset Value) for Indian mutual funds using mftool.
     scheme_code should be the AMFI scheme code (e.g., "120503").
@@ -300,6 +300,28 @@ def _get_price_from_mftool(scheme_code: str):
     except Exception as e:
         logger.warning("mftool NAV fetch failed for scheme %s: %s", scheme_code, e)
         return None
+
+
+def _nav_from_mfapi(scheme_code: str):
+    """Latest NAV from the free mfapi.in service (AMFI data). Used when mftool is missing or slow,
+    which was leaving some funds without a latest value."""
+    code = str(scheme_code).strip()
+    if not code.isdigit():
+        return None
+    try:
+        r = requests.get(f"https://api.mfapi.in/mf/{code}/latest", timeout=6)
+        r.raise_for_status()
+        rows = (r.json() or {}).get("data") or []
+        nav = float(str(rows[0].get("nav")).replace(",", "")) if rows else 0
+        return nav if nav > 0 else None
+    except Exception as e:
+        logger.info("mfapi.in NAV fetch failed for scheme %s: %s", code, e)
+        return None
+
+
+def _get_price_from_mftool(scheme_code: str):
+    """Current NAV for an Indian mutual fund: mftool first, then mfapi.in."""
+    return _nav_from_mftool_library(scheme_code) or _nav_from_mfapi(scheme_code)
 
 
 def _get_price_from_yahoo(ticker: str):

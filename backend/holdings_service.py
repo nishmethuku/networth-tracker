@@ -753,6 +753,16 @@ def build_dashboard(
                 "current_value": h["display_value"],
             })
 
+    # One row per stock: the same stock held in two accounts (or twice by mistake) has the same price
+    # change, so it showed up two or more times in the gainers or losers list. Values are added up.
+    merged: Dict[tuple, dict] = {}
+    for m in movers:
+        key = (m["asset_type"], (m["symbol"] or m["name"] or "").upper())
+        if key in merged:
+            merged[key]["current_value"] += m["current_value"]
+        else:
+            merged[key] = dict(m)
+    movers = list(merged.values())
     movers.sort(key=lambda m: m["change_pct"], reverse=True)
     # Split by sign before taking top-5s: previously top_gainers was just
     # movers[:5] regardless of sign, so a portfolio with 5 or fewer movers

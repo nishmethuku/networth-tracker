@@ -1005,3 +1005,38 @@ def test_past_prices_uses_stored_rows_fetches_the_rest_in_parallel_and_saves_one
     assert price_service._recently_missed(("stock", "NOTFOUND", cutoff, "USD"))
     assert price_service._recently_missed(("stock", "NOTFOUND", cutoff + timedelta(days=1), "USD"))
     price_service._historical_misses.clear()
+
+
+def test_build_dashboard_same_stock_in_two_accounts_shows_once_in_movers():
+    from unittest.mock import patch
+
+    holdings_by_id = {}
+    metrics = []
+    for i, account in enumerate(["Zerodha", "Groww"], start=1):
+        h = _holding(asset_type="stock")
+        h.id = i
+        h.symbol = "TITAN"
+        holdings_by_id[i] = h
+        metrics.append({
+            "id": i, "asset_type": "stock", "country": "India", "currency": "INR", "account": account,
+            "display_value": 1000.0 * i, "quantity": 10, "symbol": "TITAN", "name": "Titan", "current_price": 120.0,
+        })
+
+    with patch("backend.holdings_service._past_prices", side_effect=lambda cands, cutoff: {(c["asset_type"], c["symbol"], c["currency"]): 100.0 for c in cands}):
+        result = build_dashboard(metrics, holdings_by_id)
+
+    assert [m["symbol"] for m in result["top_gainers"]] == ["TITAN"]
+    assert result["top_gainers"][0]["current_value"] == 3000.0
+
+
+def test_build_funding_valuation_apply_to_current_takes_money_from_newest_balance():
+    """A buy dated before the account's first balance used to see a balance of 0 and be refused."""
+    cash = _holding(asset_type="cash")
+    cash.id = 9
+    valuations = [HoldingValuation(holding_id=9, user_id=cash.user_id, valuation_date=date(2026, 3, 1), value=5000.0, currency="USD")]
+    val = build_funding_valuation(
+        cash, valuations, amount=1200.0, amount_currency="USD", on_date=date(2020, 5, 15),
+        acting_user_id=cash.user_id, require_funds=True, apply_to_current=True,
+    )
+    assert val.value == 3800.0
+    assert val.valuation_date == date(2026, 3, 1)

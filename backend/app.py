@@ -600,6 +600,41 @@ def create_app():
         )
         return jsonify([t.to_dict() for t in txs])
 
+    @app.route("/holdings/<int:holding_id>/statement-events", methods=["GET"])
+    @require_auth
+    def holding_statement_events(holding_id):
+        """What happened to a cash or bank account, so its balance history can read like a bank
+        statement: expenses and income that used it, and transfers in and out."""
+        get_authorized_holding(holding_id)
+        events = []
+        entries = (
+            BudgetEntry.query.filter(BudgetEntry.user_id == g.user_id, BudgetEntry.funding_holding_id == holding_id)
+            .order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
+            .limit(2000)
+            .all()
+        )
+        for e in entries:
+            sign = 1 if e.entry_type == "income" else -1
+            text = e.category if not e.description else f"{e.category}: {e.description}"
+            events.append({"date": e.entry_date.isoformat(), "amount": sign * float(e.amount), "description": text})
+        transfers = (
+            AccountTransfer.query.filter(
+                AccountTransfer.user_id == g.user_id,
+                db.or_(AccountTransfer.from_holding_id == holding_id, AccountTransfer.to_holding_id == holding_id),
+            )
+            .order_by(AccountTransfer.transfer_date.desc(), AccountTransfer.id.desc())
+            .limit(2000)
+            .all()
+        )
+        for t in transfers:
+            out = t.from_holding_id == holding_id
+            events.append({
+                "date": t.transfer_date.isoformat(),
+                "amount": -float(t.amount) if out else float(t.amount),
+                "description": f"Transfer to {t.to_name}" if out else f"Transfer from {t.from_name}",
+            })
+        return jsonify(events)
+
     @app.route("/holdings/<int:holding_id>/transactions", methods=["POST"])
     @require_auth
     def create_holding_transaction(holding_id):
@@ -637,7 +672,8 @@ def create_app():
             total_cost = tx.quantity * tx.price_per_unit + tx.fees
             try:
                 funding_valuation = build_funding_valuation(
-                    source_holding, source_valuations, total_cost, tx.currency, tx.transaction_date, g.user_id, require_funds=True
+                    source_holding, source_valuations, total_cost, tx.currency, tx.transaction_date, g.user_id, require_funds=True,
+                    apply_to_current=True,
                 )
             except ValueError as e:
                 db.session.rollback()
@@ -720,7 +756,7 @@ def create_app():
 
         asset_type = request.args.get("asset_type")
         # "income", "expense" and "transfer" pick the cash-flow entries instead of a kind of holding.
-        flow_kind = asset_type if asset_type in ("income", "expense", "transfer") else None
+        flow_kind = asset_type if asset_type in ("income", "expense", "transfer", "card") else None
         if flow_kind:
             asset_type = None
         country = request.args.get("country")
@@ -781,6 +817,11 @@ def create_app():
                 )
             if flow_kind in ("income", "expense"):
                 entry_q = entry_q.filter(BudgetEntry.entry_type == flow_kind)
+            if flow_kind == "card":
+                # Spending put on a credit card, and the payments made to one.
+                entry_q = entry_q.filter(db.or_(
+                    BudgetEntry.charged_liability_id.isnot(None), BudgetEntry.linked_liability_id.isnot(None)
+                ))
             if date_from:
                 entry_q = entry_q.filter(BudgetEntry.entry_date >= date.fromisoformat(date_from))
             if date_to:
@@ -791,6 +832,7 @@ def create_app():
                     db.func.lower(db.func.coalesce(BudgetEntry.description, "")).contains(search),
                 ))
             if flow_kind != "transfer":
+                card_names = {lb.id: lb.name for lb in Liability.query.filter_by(user_id=g.user_id).all()}
                 entry_q = entry_q.order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
                 if page_param:
                     entry_total = entry_q.count()
@@ -803,7 +845,12 @@ def create_app():
                         "transaction_date": e.entry_date.isoformat(), "quantity": 1, "price_per_unit": e.amount,
                         "currency": e.currency, "fees": 0, "notes": e.description, "tags": [],
                         "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else None,
-                        "holding_name": e.category, "holding_symbol": None, "asset_type": "cash_flow", "country": None,
+                        "holding_name": (
+                            f"{e.category} ({card_names[e.charged_liability_id or e.linked_liability_id]})"
+                            if (e.charged_liability_id or e.linked_liability_id) in card_names else e.category
+                        ),
+                        "holding_symbol": None,
+                        "asset_type": "cash_flow", "country": None,
                     })
             if not flow_kind or flow_kind == "transfer":
                 tr_q = AccountTransfer.query.filter(AccountTransfer.user_id == g.user_id)

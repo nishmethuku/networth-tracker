@@ -1,5 +1,19 @@
 # Changelog
 
+## Fixes from the issue list
+
+- Bank and cash account pages now read like a statement: date, what happened (expense, income or transfer), the change, and the balance after.
+- Expenses show which account or card they were paid from.
+- Searching or filtering on the Expenses page now looks through every month, not just the one on screen. The "Search all months" box is gone.
+- Transactions has a "Credit card activity" filter that lists spending on cards and payments made to them, with the card name.
+- The dashboard no longer shows "CAGR by holding". "Returns by asset type" stays as the by-category view.
+- The home page Spending card is replaced by "Expenses by category", with Expenses / Income and Monthly / Quarterly / Yearly switches. The separate "Where your spending goes" card and the Total Buy Value card are gone.
+- Unrealized and Realized gains moved from the home page to the top of the Portfolio page.
+- On the Portfolio page, "By account and country" now sits at the bottom, collapsed until you open it.
+- The same stock held in two places now appears once in Top gainers and Top losers.
+- Buying a stock from an account takes the money from the account's current balance, so a backdated buy no longer fails with "holds 0.00".
+- Mutual fund prices fall back to a second free source when the first one does not return the latest value.
+
 ## Security update
 
 - Updated the page routing library (react-router) to a version that fixes four newly published security advisories (open redirects and a slow-pattern issue). Nothing changes in how the app looks or works.

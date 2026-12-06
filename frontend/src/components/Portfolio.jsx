@@ -12,6 +12,7 @@ import HoldingCard from "./HoldingCard";
 import HoldingTypeGuide from "./HoldingTypeGuide";
 import RecentlyDeleted from "./RecentlyDeleted";
 import RenameAccount from "./RenameAccount";
+import PortfolioGains from "./portfolio/PortfolioGains";
 import { splitCurrentAndSold } from "../utils/soldPositions";
 import useIsMobile from "../hooks/useIsMobile";
 import { useHousehold } from "../contexts/HouseholdContext";
@@ -485,6 +486,7 @@ export default function Portfolio() {
   };
   // Which asset-type sections are open. Unset means closed.
   const [openTypes, setOpenTypes] = useState({});
+  const [showBreakdown, setShowBreakdown] = useState(false);
   // "current" hides stocks that were fully sold; "all" shows them. The return figures count them either way.
   const [holdingView, setHoldingViewState] = useState(() => {
     try {
@@ -739,6 +741,8 @@ export default function Portfolio() {
         </div>
       </div>
 
+      <PortfolioGains currency={currency} householdId={currentHouseholdId} />
+
       <ConfirmDeleteModal
         isOpen={!!deleteTarget}
         onConfirm={() => deleteMutation.mutate(deleteTarget.id)}
@@ -796,76 +800,6 @@ export default function Portfolio() {
           >
             Clear ×
           </button>
-        </div>
-      )}
-
-      {orderedTypes.length > 0 && (accountEntries.length > 1 || countryEntries.length > 1) && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "1rem",
-            marginBottom: "1.5rem",
-          }}
-        >
-          {accountEntries.length > 1 && (
-            <div
-              style={{
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-md)",
-                padding: "0.875rem 1.25rem",
-                fontSize: "0.8125rem",
-              }}
-            >
-              <div style={{ fontWeight: 600, color: "var(--text)", marginBottom: "0.5rem" }}>By Account</div>
-              {accountEntries.map(([acct, val]) => (
-                <div
-                  key={acct}
-                  style={{ display: "flex", justifyContent: "space-between", padding: "0.2rem 0", color: "var(--text-secondary)" }}
-                >
-                  <span>{acct}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", color: "var(--text)" }}>
-                    {formatCurrencyForDisplay(val, currency, { includeCode: false })}
-                    {portfolioTotal > 0 && (
-                      <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginLeft: "0.35rem" }}>
-                        {((val / portfolioTotal) * 100).toFixed(0)}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {countryEntries.length > 1 && (
-            <div
-              style={{
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-md)",
-                padding: "0.875rem 1.25rem",
-                fontSize: "0.8125rem",
-              }}
-            >
-              <div style={{ fontWeight: 600, color: "var(--text)", marginBottom: "0.5rem" }}>By Country</div>
-              {countryEntries.map(([cntry, val]) => (
-                <div
-                  key={cntry}
-                  style={{ display: "flex", justifyContent: "space-between", padding: "0.2rem 0", color: "var(--text-secondary)" }}
-                >
-                  <span>{cntry}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", color: "var(--text)" }}>
-                    {formatCurrencyForDisplay(val, currency, { includeCode: false })}
-                    {portfolioTotal > 0 && (
-                      <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginLeft: "0.35rem" }}>
-                        {((val / portfolioTotal) * 100).toFixed(0)}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -1081,6 +1015,100 @@ export default function Portfolio() {
           })}
         </>
       )}
+
+      {orderedTypes.length > 0 && (accountEntries.length > 1 || countryEntries.length > 1) && (
+        <button
+          type="button"
+          aria-expanded={showBreakdown}
+          onClick={() => setShowBreakdown((v) => !v)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            background: "transparent",
+            border: "none",
+            padding: 0,
+            marginBottom: "1rem",
+            cursor: "pointer",
+            color: "var(--text)",
+            fontSize: "1.25rem",
+            fontWeight: 700,
+          }}
+        >
+          <span aria-hidden="true">{showBreakdown ? "▾" : "▸"}</span> By account and country
+        </button>
+      )}
+
+      {showBreakdown && orderedTypes.length > 0 && (accountEntries.length > 1 || countryEntries.length > 1) && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            gap: "1rem",
+            marginBottom: "1.5rem",
+          }}
+        >
+          {accountEntries.length > 1 && (
+            <div
+              style={{
+                background: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                padding: "0.875rem 1.25rem",
+                fontSize: "0.8125rem",
+              }}
+            >
+              <div style={{ fontWeight: 600, color: "var(--text)", marginBottom: "0.5rem" }}>By Account</div>
+              {accountEntries.map(([acct, val]) => (
+                <div
+                  key={acct}
+                  style={{ display: "flex", justifyContent: "space-between", padding: "0.2rem 0", color: "var(--text-secondary)" }}
+                >
+                  <span>{acct}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", color: "var(--text)" }}>
+                    {formatCurrencyForDisplay(val, currency, { includeCode: false })}
+                    {portfolioTotal > 0 && (
+                      <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginLeft: "0.35rem" }}>
+                        {((val / portfolioTotal) * 100).toFixed(0)}%
+                      </span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {countryEntries.length > 1 && (
+            <div
+              style={{
+                background: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                padding: "0.875rem 1.25rem",
+                fontSize: "0.8125rem",
+              }}
+            >
+              <div style={{ fontWeight: 600, color: "var(--text)", marginBottom: "0.5rem" }}>By Country</div>
+              {countryEntries.map(([cntry, val]) => (
+                <div
+                  key={cntry}
+                  style={{ display: "flex", justifyContent: "space-between", padding: "0.2rem 0", color: "var(--text-secondary)" }}
+                >
+                  <span>{cntry}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", color: "var(--text)" }}>
+                    {formatCurrencyForDisplay(val, currency, { includeCode: false })}
+                    {portfolioTotal > 0 && (
+                      <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginLeft: "0.35rem" }}>
+                        {((val / portfolioTotal) * 100).toFixed(0)}%
+                      </span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <RecentlyDeleted />
     </div>
   );
