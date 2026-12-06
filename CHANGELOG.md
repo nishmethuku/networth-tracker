@@ -1,5 +1,9 @@
 # Changelog
 
+## Pick any month, quarter or year
+
+- On the home page, Expenses and Income by category now lets you choose any month, quarter or year, such as September 2026, with a Back to now button. Categories are listed first; tap one to see its subcategories.
+
 ## Fixes from the issue list
 
 - Bank and cash account pages now read like a statement: date, what happened (expense, income or transfer), the change, and the balance after.
