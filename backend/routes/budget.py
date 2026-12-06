@@ -270,6 +270,7 @@ def register(app, h):
             try:
                 funding_valuation = build_funding_valuation(
                     source_holding, source_valuations, entry.amount, entry.currency, entry.entry_date, g.user_id,
+                    notes=f"{entry.category}: {entry.description}" if entry.description else entry.category,
                     apply_to_current=True,
                 )
             except ValueError as e:

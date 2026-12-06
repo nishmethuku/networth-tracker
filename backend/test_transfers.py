@@ -389,3 +389,12 @@ def test_backdated_expense_shifts_later_balances_and_delete_puts_them_back(clien
     assert balance(client, hid) == 400.0
     rows = {(r["valuation_date"], r["notes"]): r["value"] for r in a(client, "get", f"/holdings/{hid}/valuations").get_json()}
     assert rows[("2026-11-20", None)] == 400.0
+
+
+def test_expense_history_line_is_named_after_its_category(client):
+    from backend.test_categories_and_entry_edit import entry
+
+    bank = cash_account_today(client, "Named Bank", 300)
+    entry(client, amount=23, category="food", description="Lunch", funding_source_holding_id=bank, entry_date=date.today().isoformat())
+    notes = [r["notes"] for r in a(client, "get", f"/holdings/{bank}/valuations").get_json()]
+    assert "food: Lunch" in notes

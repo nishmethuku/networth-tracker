@@ -1,5 +1,9 @@
 # Changelog
 
+## History lines name the expense
+
+- When an expense is paid from an account, its line in the account history is named after the expense (for example "Accounting-gap: Accounting") instead of "Used to fund a purchase". Older lines keep their old names unless the history can match them to an expense by amount.
+
 ## Backdated entries fix the whole balance history
 
 - An expense, buy, transfer, income or card payment dated in the past is recorded on its own date, and every balance recorded after it moves by the same amount. The balance the account shows now changes too, and the history stays consistent.
