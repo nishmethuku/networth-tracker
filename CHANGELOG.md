@@ -1,5 +1,9 @@
 # Changelog
 
+## Transactions price column
+
+- Expenses, income and transfers show a dash under Price, since a single amount is already in Total.
+
 ## Repair for older balance history
 
 - New repair (POST /holdings/<id>/repair-history, with ?dry_run=1 to preview) moves an account's older balance lines to the date of the expense, transfer, buy or card payment they record, then redoes the balances after them. The balance shown now does not change.

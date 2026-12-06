@@ -381,7 +381,7 @@ export default function Transactions() {
                     <td style={{ padding: "0.75rem 0.5rem", fontFamily: "var(--font-mono)" }}>
                       {isShareChangeTransactionType(t.transactionType)
                         ? "-"
-                        : t.transactionType === "balance_update"
+                        : t.transactionType === "balance_update" || t.assetType === "cash_flow"
                           ? "-"
                           : formatCurrencyForDisplay(t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
                     </td>
