@@ -8,7 +8,7 @@
 - Transactions has a "Credit card activity" filter that lists spending on cards and payments made to them, with the card name.
 - The dashboard no longer shows "CAGR by holding". "Returns by asset type" stays as the by-category view.
 - The home page Spending card is replaced by "Expenses by category", with Expenses / Income and Monthly / Quarterly / Yearly switches. The separate "Where your spending goes" card and the Total Buy Value card are gone.
-- Unrealized and Realized gains moved from the home page to the top of the Portfolio page.
+- Unrealized gains, Realized gains and Total Buy Value moved from the home page to the top of the Portfolio page.
 - On the Portfolio page, "By account and country" now sits at the bottom, collapsed until you open it.
 - The same stock held in two places now appears once in Top gainers and Top losers.
 - Buying a stock from an account takes the money from the account's current balance, so a backdated buy no longer fails with "holds 0.00".

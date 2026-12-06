@@ -741,7 +741,7 @@ export default function Portfolio() {
         </div>
       </div>
 
-      <PortfolioGains currency={currency} householdId={currentHouseholdId} />
+      <PortfolioGains currency={currency} householdId={currentHouseholdId} holdings={holdings} />
 
       <ConfirmDeleteModal
         isOpen={!!deleteTarget}
