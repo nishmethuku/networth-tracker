@@ -1,5 +1,10 @@
 # Changelog
 
+## Clear names for history lines
+
+- A balance line with no matching expense, transfer or buy now reads "Money taken out (no matching expense, transfer or buy found)" or "Money added (no matching income or transfer found)" instead of "Used to fund a purchase".
+- New lines recorded without a name say "Money taken out of this account".
+
 ## Account filter on income, expenses and transfers
 
 - Picking Income, Expenses or Transfers on Transactions now lists the cash accounts in the account filter, so income can be narrowed to one account.

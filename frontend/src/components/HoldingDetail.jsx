@@ -294,6 +294,13 @@ export default function HoldingDetail() {
           label = hit.description;
           date = hit.date;
         }
+        // Nothing to name this line after: say what happened instead of a vague "fund a purchase".
+        if (at < 0 && (!v.notes || v.notes === "Used to fund a purchase")) {
+          label =
+            change < 0
+              ? "Money taken out (no matching expense, transfer or buy found)"
+              : "Money added (no matching income or transfer found)";
+        }
       } else if (!v.notes) {
         label = "Opening balance";
       }
