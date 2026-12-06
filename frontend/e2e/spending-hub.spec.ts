@@ -39,7 +39,9 @@ async function mockEntries(page: import("@playwright/test").Page) {
   });
 }
 
-test("the dashboard shows expenses by category, switchable by period, and the Expense button opens quick add", async ({ mockedPage: page }) => {
+test("the dashboard shows expenses by category, switchable by period, and the Expense button opens quick add", async ({
+  mockedPage: page,
+}) => {
   await mockBackend(page, { dashboard: populatedDashboard, holdings: [sampleHolding] });
   await mockEntries(page);
   await page.goto("/");

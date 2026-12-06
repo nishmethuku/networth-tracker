@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { categoryTotals, periodStart } from "../categoryTotals";
 
-const e = (entryType: string, entryDate: string, amount: number, category: string, currency = "USD") => ({ entryType, entryDate, amount, currency, category });
+const e = (entryType: string, entryDate: string, amount: number, category: string, currency = "USD") => ({
+  entryType,
+  entryDate,
+  amount,
+  currency,
+  category,
+});
 
 describe("categoryTotals", () => {
   it("finds the start of the month, quarter and year", () => {
@@ -23,7 +29,10 @@ describe("categoryTotals", () => {
     const month = categoryTotals(entries, "expense", "month", "2026-12-06", "USD");
     expect(month.rows.map((r) => [r.category, r.amount])).toEqual([["food", 100]]);
     const quarter = categoryTotals(entries, "expense", "quarter", "2026-12-06", "USD");
-    expect(quarter.rows.map((r) => [r.category, r.amount])).toEqual([["food", 400], ["travel", 50]]);
+    expect(quarter.rows.map((r) => [r.category, r.amount])).toEqual([
+      ["food", 400],
+      ["travel", 50],
+    ]);
     expect(quarter.total).toBe(450);
     const income = categoryTotals(entries, "income", "year", "2026-12-06", "USD");
     expect(income.rows).toEqual([{ category: "salary", amount: 5000, sharePct: 100 }]);

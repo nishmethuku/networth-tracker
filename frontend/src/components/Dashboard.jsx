@@ -169,7 +169,6 @@ export default function Dashboard() {
     [history, dashboard],
   );
 
-
   const concentratedHoldings = useMemo(() => {
     const totalValue = (holdings || []).reduce((sum, h) => sum + (h.displayValue || 0), 0);
     if (totalValue <= 0) return [];

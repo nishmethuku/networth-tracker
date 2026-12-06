@@ -227,7 +227,7 @@ export default function Expenses() {
     (e.chargedLiabilityId && paidFromNames.get(`l:${e.chargedLiabilityId}`)) ||
     "";
 
-  const source = searching ? everything ?? recent ?? entries : entries;
+  const source = searching ? (everything ?? recent ?? entries) : entries;
   const visible = useMemo(() => {
     let found = filterByAmount(filterEntries(source, search, categoryFilter, getBudgetCategoryLabel), minAmt, maxAmt);
     if (paidWith) {
@@ -239,10 +239,7 @@ export default function Expenses() {
     }
     return day ? found.filter((e) => e.entryDate === day) : found;
   }, [source, search, categoryFilter, paidWith, day, minAmt, maxAmt]);
-  const days = useMemo(
-    () => groupByDay(visible, searching ? null : month, currency),
-    [visible, month, currency, searching],
-  );
+  const days = useMemo(() => groupByDay(visible, searching ? null : month, currency), [visible, month, currency, searching]);
   const categoryChoices = useMemo(
     () => [...new Set([...(entries || []).map((e) => e.category), ...(categoryFilter ? [categoryFilter] : [])])].sort(),
     [entries, categoryFilter],

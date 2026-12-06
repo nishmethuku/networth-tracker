@@ -19,7 +19,11 @@ const TYPES = [
 
 function Choice({ options, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} style={{ display: "inline-flex", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" }}>
+    <div
+      role="group"
+      aria-label={label}
+      style={{ display: "inline-flex", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" }}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -76,20 +80,33 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
       ) : (
         <>
           <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Total {noun}</div>
-          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "1.25rem", color: "var(--text)", marginBottom: "0.75rem" }}>
+          <div
+            style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "1.25rem", color: "var(--text)", marginBottom: "0.75rem" }}
+          >
             {money(total)}
           </div>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.6rem" }} aria-label={`${typeLabel} by category`}>
             {rows.map((r) => (
               <li key={r.category}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", gap: "0.5rem", color: "var(--text)" }}>
+                <div
+                  style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", gap: "0.5rem", color: "var(--text)" }}
+                >
                   <span>{getBudgetCategoryLabel(r.category)}</span>
                   <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
                     {money(r.amount)} · {Math.round(r.sharePct)}%
                   </span>
                 </div>
-                <div aria-hidden="true" style={{ height: "0.4rem", background: "var(--border)", borderRadius: "999px", marginTop: "0.25rem", overflow: "hidden" }}>
-                  <div style={{ width: `${r.sharePct}%`, height: "100%", background: type === "income" ? "var(--success)" : "var(--text-secondary)" }} />
+                <div
+                  aria-hidden="true"
+                  style={{ height: "0.4rem", background: "var(--border)", borderRadius: "999px", marginTop: "0.25rem", overflow: "hidden" }}
+                >
+                  <div
+                    style={{
+                      width: `${r.sharePct}%`,
+                      height: "100%",
+                      background: type === "income" ? "var(--success)" : "var(--text-secondary)",
+                    }}
+                  />
                 </div>
               </li>
             ))}
