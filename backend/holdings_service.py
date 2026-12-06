@@ -217,7 +217,7 @@ def build_funding_valuation(
     amount_currency: str,
     on_date: date,
     acting_user_id,
-    notes: str = "Used to fund a purchase",
+    notes: str = "Money taken out of this account",
     require_funds: bool = False,
     apply_to_current: bool = False,
 ) -> HoldingValuation:
