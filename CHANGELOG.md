@@ -49,6 +49,10 @@
 - A date before an account's first recorded balance is recorded on that first day.
 - Entries made before this update are not rewritten.
 
+## One row per stock in the net worth breakdown
+
+- In the home page net worth breakdown, several purchases of the same stock in one account show as one row (like AMZN (7)) with the combined value and return, the same as on the Portfolio page.
+
 ## BSE stock prices
 
 - Stocks held by their six digit BSE code (like 524717) now get a live price. Yahoo has no listing for many of them, so the price now also comes from BSE's own quote service, with Google Finance as a backup.
