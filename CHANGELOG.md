@@ -1,5 +1,11 @@
 # Changelog
 
+## Transactions page matches Expenses
+
+- Expenses, income and transfers on the Transactions page show exact amounts with cents ($53.25, not $53), their description, and the account or card they were paid from.
+- Choosing an account on the Transactions page now also lists the expenses, income and transfers that went through it.
+- Entries on the same day are listed newest first instead of in random order.
+
 ## Purchase date on balance history
 
 - Balance history on the account page and the Transactions page now shows the date of the purchase or expense, not the day it was typed into the app. Entries made before this update keep their old dates.

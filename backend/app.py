@@ -809,12 +809,19 @@ def create_app():
         # Income, expenses and transfers between accounts. They carry no account of their own in
         # the filter, so they are left out when a specific account or country is chosen.
         flow_rows = []
-        if not account and not country and (not asset_type or flow_kind):
+        account_holding_ids = [h.id for h in holdings if account and (h.account or "").strip().lower() == account]
+        if not country and (not asset_type or flow_kind):
             entry_q = BudgetEntry.query.filter(BudgetEntry.user_id == g.user_id)
             if household_id_param:
                 entry_q = BudgetEntry.query.filter(
                     BudgetEntry.household_id == household_id_param, BudgetEntry.is_private == False  # noqa: E712
                 )
+            if account:
+                # Choosing an account lists what was paid from it or deposited into it.
+                ids = account_holding_ids or [-1]
+                entry_q = entry_q.filter(db.or_(
+                    BudgetEntry.funding_holding_id.in_(ids), BudgetEntry.deposit_target_holding_id.in_(ids)
+                ))
             if flow_kind in ("income", "expense"):
                 entry_q = entry_q.filter(BudgetEntry.entry_type == flow_kind)
             if flow_kind == "card":
@@ -833,6 +840,7 @@ def create_app():
                 ))
             if flow_kind != "transfer":
                 card_names = {lb.id: lb.name for lb in Liability.query.filter_by(user_id=g.user_id).all()}
+                _paid_from_holdings = {h.id: h.name for h in holdings}
                 entry_q = entry_q.order_by(BudgetEntry.entry_date.desc(), BudgetEntry.id.desc())
                 if page_param:
                     entry_total = entry_q.count()
@@ -844,6 +852,11 @@ def create_app():
                         "id": f"entry-{e.id}", "holding_id": None, "transaction_type": e.entry_type,
                         "transaction_date": e.entry_date.isoformat(), "quantity": 1, "price_per_unit": e.amount,
                         "currency": e.currency, "fees": 0, "notes": e.description, "tags": [],
+                        "paid_from": (
+                            _paid_from_holdings.get(e.funding_holding_id or e.deposit_target_holding_id)
+                            if (e.funding_holding_id or e.deposit_target_holding_id)
+                            else card_names.get(e.charged_liability_id) if e.charged_liability_id else None
+                        ),
                         "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else None,
                         "holding_name": (
                             f"{e.category} ({card_names[e.charged_liability_id or e.linked_liability_id]})"
@@ -854,6 +867,10 @@ def create_app():
                     })
             if not flow_kind or flow_kind == "transfer":
                 tr_q = AccountTransfer.query.filter(AccountTransfer.user_id == g.user_id)
+                if account:
+                    tr_q = tr_q.filter(db.or_(
+                        db.func.lower(AccountTransfer.from_name) == account, db.func.lower(AccountTransfer.to_name) == account
+                    ))
                 if date_from:
                     tr_q = tr_q.filter(AccountTransfer.transfer_date >= date.fromisoformat(date_from))
                 if date_to:
@@ -913,7 +930,7 @@ def create_app():
                     "asset_type": holding.asset_type if holding else None,
                     "country": holding.country if holding else None,
                 })
-            merged = sorted(trade_dicts + [_balance_dict(v) for v in balance_rows] + flow_rows, key=lambda r: r["transaction_date"], reverse=True)
+            merged = sorted(trade_dicts + [_balance_dict(v) for v in balance_rows] + flow_rows, key=lambda r: (r["transaction_date"], r.get("created_at") or ""), reverse=True)
             if page_param:
                 total = trade_total + len(balance_rows) + entry_total + transfer_total
                 results = merged[(page - 1) * per_page: page * per_page]

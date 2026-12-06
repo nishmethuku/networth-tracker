@@ -353,7 +353,12 @@ export default function Transactions() {
                           {t.holdingSymbol || t.holdingName}
                         </Link>
                       )}
-                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{getAssetTypeLabel(t.assetType)}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                        {t.assetType === "cash_flow" && t.notes ? `${t.notes} · ` : ""}
+                        {t.assetType === "cash_flow" && t.paidFrom
+                          ? `${t.transactionType === "income" ? "Into" : "Paid from"} ${t.paidFrom}`
+                          : getAssetTypeLabel(t.assetType)}
+                      </div>
                     </td>
                     <td
                       style={{
@@ -373,12 +378,14 @@ export default function Transactions() {
                           : t.quantity.toFixed(4)}
                     </td>
                     <td style={{ padding: "0.75rem 0.5rem", fontFamily: "var(--font-mono)" }}>
-                      {isShareChangeTransactionType(t.transactionType) ? "-" : formatCurrencyForDisplay(t.pricePerUnit, t.currency)}
+                      {isShareChangeTransactionType(t.transactionType)
+                        ? "-"
+                        : formatCurrencyForDisplay(t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
                     </td>
                     <td style={{ padding: "0.75rem 0.5rem", fontFamily: "var(--font-mono)", fontWeight: 600 }}>
                       {isShareChangeTransactionType(t.transactionType)
                         ? "-"
-                        : formatCurrencyForDisplay(t.quantity * t.pricePerUnit, t.currency)}
+                        : formatCurrencyForDisplay(t.quantity * t.pricePerUnit, t.currency, { alwaysCents: t.assetType === "cash_flow" })}
                     </td>
                     <td style={{ padding: "0.75rem 0.5rem", whiteSpace: "nowrap" }}>
                       {isReadOnlyTransaction(t) ? (
