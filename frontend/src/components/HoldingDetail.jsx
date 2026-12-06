@@ -16,6 +16,7 @@ import {
   fetchHolding,
   fetchHoldingTransactions,
   fetchStatementEvents,
+  repairHistory,
   fetchHoldingValuations,
   fetchHoldingPriceHistory,
   createValuation,
@@ -254,6 +255,23 @@ export default function HoldingDetail() {
     queryFn: () => fetchStatementEvents(id),
     enabled: !!holding && isCash,
   });
+  // Lines saved before backdated entries were supported can sit on the wrong day. Offer to fix them.
+  const { data: repairPreview } = useQuery({
+    queryKey: ["holding-repair-preview", id],
+    queryFn: () => repairHistory(id, true),
+    enabled: !!holding && isCash,
+  });
+  const repairMutation = useMutation({
+    mutationFn: () => repairHistory(id, false),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["holding-valuations", id] });
+      queryClient.invalidateQueries({ queryKey: ["holding-statement", id] });
+      queryClient.invalidateQueries({ queryKey: ["holding-repair-preview", id] });
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      toast.success(`Fixed ${res?.changed ?? 0} older lines`);
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not fix the history"),
+  });
   // Each balance reads like a statement line: what changed it, by how much, and the balance after.
   const statementRows = useMemo(() => {
     const list = valuations || [];
@@ -451,6 +469,45 @@ export default function HoldingDetail() {
       )}
 
       <div style={{ marginTop: "2rem" }}>
+        {isCash && repairPreview?.changed > 0 && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "1rem",
+              padding: "0.75rem 1rem",
+              marginBottom: "1rem",
+              borderRadius: "var(--radius)",
+              border: "1px solid var(--border)",
+              background: "var(--card)",
+              color: "var(--text)",
+              fontSize: "0.875rem",
+            }}
+          >
+            <span>
+              {repairPreview.changed} older lines are on the day they were typed in, not the day they happened. Fixing them moves each to
+              its real date and updates the balances after it. Your current balance stays the same.
+            </span>
+            <button
+              onClick={() => repairMutation.mutate()}
+              disabled={repairMutation.isPending}
+              style={{
+                padding: "0.5rem 1rem",
+                borderRadius: "var(--radius)",
+                border: "1px solid var(--border)",
+                background: "var(--card)",
+                color: "var(--text)",
+                cursor: "pointer",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {repairMutation.isPending ? "Fixing..." : "Fix older dates"}
+            </button>
+          </div>
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
           <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--text)" }}>
             {quantityBased ? "Transaction History" : "Value History"}
