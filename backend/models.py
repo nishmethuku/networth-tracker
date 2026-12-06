@@ -542,6 +542,22 @@ class AccountTransfer(db.Model):
         }
 
 
+class LiabilityPayment(db.Model):
+    """A payment made on a liability (a credit card bill, a loan installment), kept so the
+    card or loan can show its payment history. The balance itself is changed on the liability."""
+    __tablename__ = "liability_payments"
+
+    id = db.Column(db.BigInteger, primary_key=True)
+    user_id = db.Column(UUID(as_uuid=True), nullable=False, index=True)
+    liability_id = db.Column(db.BigInteger, db.ForeignKey("liabilities.id", ondelete="CASCADE"), nullable=False, index=True)
+    amount = db.Column(db.Numeric(18, 4, asdecimal=False), nullable=False)
+    currency = db.Column(db.String(8), nullable=False)
+    payment_date = db.Column(db.Date, nullable=False)
+    # Name as it was, so the history still reads after the account is renamed or deleted.
+    paid_from_name = db.Column(db.String(128))
+    created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow)
+
+
 class Account(db.Model):
     """A user-registered account name (a brokerage, a bank account, a
     person's name -- whatever label holdings get grouped under), separate

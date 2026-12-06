@@ -22,6 +22,7 @@ from .budget_service import ensure_seeded
 from .models import (
     Account,
     AccountTransfer,
+    LiabilityPayment,
     AllocationTarget,
     AuditEvent,
     BudgetCategory,
@@ -71,6 +72,7 @@ def export_user_data(user_id) -> Dict:
     accounts = Account.query.filter_by(user_id=user_id).all()
     liabilities = Liability.query.filter_by(user_id=user_id).all()
     transfers = AccountTransfer.query.filter_by(user_id=user_id).all()
+    liability_payments = LiabilityPayment.query.filter_by(user_id=user_id).all()
     remittances = Remittance.query.filter_by(user_id=user_id).all()
     goals = Goal.query.filter_by(user_id=user_id).all()
     allocation_targets = AllocationTarget.query.filter_by(user_id=user_id).all()
@@ -94,6 +96,17 @@ def export_user_data(user_id) -> Dict:
         "budget_categories": [c.to_dict() for c in budget_categories],
         "liabilities": [liability.to_dict() for liability in liabilities],
         "account_transfers": [t.to_dict() for t in transfers],
+        "liability_payments": [
+            {
+                "id": p.id,
+                "liability_id": p.liability_id,
+                "amount": p.amount,
+                "currency": p.currency,
+                "payment_date": p.payment_date.isoformat(),
+                "paid_from_name": p.paid_from_name,
+            }
+            for p in liability_payments
+        ],
         "remittances": [r.to_dict() for r in remittances],
         "goals": [g.to_dict() for g in goals],
         "allocation_targets": [t.to_dict() for t in allocation_targets],
@@ -152,6 +165,7 @@ def delete_all_user_data(user_id) -> Dict:
     # have its net worth history chart mixed with pre-wipe snapshot rows
     # that were never actually cleared.
     snapshots_count = NetWorthSnapshot.query.filter_by(user_id=user_id).delete()
+    LiabilityPayment.query.filter_by(user_id=user_id).delete()
     liabilities_count = Liability.query.filter_by(user_id=user_id).delete()
     AccountTransfer.query.filter_by(user_id=user_id).delete()
     remittances_count = Remittance.query.filter_by(user_id=user_id).delete()

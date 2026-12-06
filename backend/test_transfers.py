@@ -334,3 +334,15 @@ def test_statement_events_and_card_filter(client):
     events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
     assert [(e["description"], e["amount"]) for e in events] == [("Transfer to Stmt Other", -40.0)]
     assert a(client, "get", "/transactions?asset_type=card").status_code == 200
+
+
+def test_card_history_lists_charges_and_payments_with_paid_from(client):
+    from backend.test_categories_and_entry_edit import entry
+
+    savings = cash_account(client, "Hist Savings", 1000)
+    card = a(client, "post", "/liabilities", {"name": "Hist Visa", "liability_type": "credit_card", "currency": "USD", "current_balance": 0}).get_json()["id"]
+    entry(client, amount=40, description="Lunch", charge_liability_id=card)
+    assert a(client, "post", f"/liabilities/{card}/payments", {"amount": 25, "funding_source_holding_id": savings, "payment_date": "2026-12-01"}).status_code == 201
+    rows = a(client, "get", f"/liabilities/{card}/history").get_json()
+    assert {(r["kind"], r["amount"], r["paid_from"]) for r in rows} == {("charge", 40.0, None), ("payment", 25.0, "Hist Savings")}
+    assert next(r for r in rows if r["kind"] == "charge")["description"] == "Lunch"

@@ -659,6 +659,14 @@ export interface LiabilityFilters {
   currency?: string;
 }
 
+export async function fetchLiabilityHistory(
+  liabilityId: number | string,
+): Promise<
+  { date: string; kind: "charge" | "payment"; description: string; amount: number; currency: string; paid_from: string | null }[]
+> {
+  return (await api.get(`/liabilities/${liabilityId}/history`)) || [];
+}
+
 export async function fetchLiabilities({ householdId, currency = "USD" }: LiabilityFilters = {}) {
   const params = new URLSearchParams({ currency });
   if (householdId) params.append("household_id", householdId);

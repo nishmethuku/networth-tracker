@@ -16,9 +16,10 @@ import {
   recordLiabilityPayment,
   fetchHoldings,
   fetchLiabilitySchedule,
+  fetchLiabilityHistory,
   ApiError,
 } from "../api";
-import { formatCurrencyForDisplay, formatCurrencyCompact, formatPercent, todayISO } from "../utils/formatters";
+import { formatCurrencyForDisplay, formatCurrencyCompact, formatDateISO, formatPercent, todayISO } from "../utils/formatters";
 import { getDefaultDisplayCurrency } from "../hooks/useDisplayCurrencyPreference";
 import { CURRENCIES, LIABILITY_TYPE_OPTIONS, getLiabilityTypeLabel } from "../constants/enums";
 import { projectPayoff, monthsToPayoff } from "../utils/debtPayoff";
@@ -561,7 +562,58 @@ function ScheduleView({ liability }) {
   );
 }
 
+function LiabilityHistory({ liability }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["liability-history", liability.id],
+    queryFn: () => fetchLiabilityHistory(liability.id),
+  });
+  const cell = { padding: "0.5rem 0.6rem" };
+  if (isLoading) return <p style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>Loading history…</p>;
+  if (isError) return <p style={{ fontSize: "0.875rem", color: "var(--danger)" }}>Could not load the history.</p>;
+  if (!data || data.length === 0) {
+    return <p style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>No expenses or payments on {liability.name} yet.</p>;
+  }
+  return (
+    <div style={{ overflowX: "auto", marginTop: "0.5rem" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+        <thead>
+          <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
+            <th style={cell}>Date</th>
+            <th style={cell}>Description</th>
+            <th style={cell}>Paid from</th>
+            <th style={{ ...cell, textAlign: "right" }}>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((r, i) => (
+            <tr key={`${r.date}-${i}`} style={{ borderBottom: "1px solid var(--border-light)" }}>
+              <td style={cell}>{formatDateISO(r.date)}</td>
+              <td style={cell}>
+                {r.kind === "payment" ? "Payment" : "Expense"}
+                {r.description && r.description !== "Payment" ? `: ${r.description}` : ""}
+              </td>
+              <td style={cell}>{r.paid_from || ""}</td>
+              <td
+                style={{
+                  ...cell,
+                  textAlign: "right",
+                  fontFamily: "var(--font-mono)",
+                  color: r.kind === "payment" ? "var(--success)" : "var(--danger)",
+                }}
+              >
+                {r.kind === "payment" ? "−" : "+"}
+                {formatCurrencyForDisplay(r.amount, r.currency, { includeCode: false })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function LiabilityRow({ liability, displayCurrency, onEdit, onDelete }) {
+  const [showHistory, setShowHistory] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const [showPay, setShowPay] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
@@ -577,7 +629,25 @@ function LiabilityRow({ liability, displayCurrency, onEdit, onDelete }) {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <span style={{ fontSize: "1.125rem" }}>{LIABILITY_ICONS[liability.liabilityType] || "📄"}</span>
-            <span style={{ fontWeight: 600, color: "var(--text)" }}>{liability.name}</span>
+            <button
+              type="button"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory((v) => !v)}
+              title="Show history"
+              style={{
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                cursor: "pointer",
+                fontWeight: 600,
+                color: "var(--text)",
+                fontSize: "inherit",
+                textDecoration: "underline dotted",
+              }}
+            >
+              {showHistory ? "▾ " : "▸ "}
+              {liability.name}
+            </button>
           </div>
           <div style={{ fontSize: "0.8125rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
             {getLiabilityTypeLabel(liability.liabilityType)}
@@ -687,6 +757,7 @@ function LiabilityRow({ liability, displayCurrency, onEdit, onDelete }) {
           Delete
         </button>
       </div>
+      {showHistory && <LiabilityHistory liability={liability} />}
       {showPay && <RecordPaymentForm liability={liability} onDone={() => setShowPay(false)} />}
       {showCalc && <PayoffCalculator liability={liability} />}
       {showSchedule && <ScheduleView liability={liability} />}
