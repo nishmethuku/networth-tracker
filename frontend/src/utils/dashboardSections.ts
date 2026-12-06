@@ -6,7 +6,6 @@ export interface DashboardSection {
 /** Every card on the Dashboard that can be hidden. The headline numbers are always shown. */
 export const DASHBOARD_SECTIONS: DashboardSection[] = [
   { id: "chart", label: "Net worth over time" },
-  { id: "allocation", label: "Where your money is" },
   { id: "goals", label: "Goals" },
   { id: "emergency", label: "Emergency fund" },
   { id: "welcome", label: "Welcome back note" },
@@ -16,6 +15,7 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
   { id: "upcoming", label: "Coming up (bills)" },
   { id: "moved", label: "What moved your net worth" },
   { id: "change", label: "How you are doing" },
+  { id: "target", label: "How you are doing vs your target" },
   { id: "savings", label: "Savings rate" },
   { id: "projection", label: "Where you could be" },
   { id: "independence", label: "Financial independence" },
