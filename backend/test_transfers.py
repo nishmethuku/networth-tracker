@@ -332,7 +332,7 @@ def test_statement_events_and_card_filter(client):
     other = cash_account_today(client, "Stmt Other", 100)
     assert move(client, bank, other, 40).status_code == 201
     events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
-    assert [(e["description"], e["amount"]) for e in events] == [("Transfer to Stmt Other", -40.0)]
+    assert [(e["description"], e["amount"]) for e in events if e["description"].startswith("Transfer")] == [("Transfer to Stmt Other", -40.0)]
     assert a(client, "get", "/transactions?asset_type=card").status_code == 200
 
 
@@ -356,3 +356,12 @@ def test_transactions_lists_expenses_under_their_account_with_paid_from_and_cent
     rows = a(client, "get", "/transactions?account=bank").get_json()
     expense = next(r for r in rows if r["transaction_type"] == "expense")
     assert (expense["price_per_unit"], expense["paid_from"], expense["notes"]) == (15.25, "Paid Bank", "Monthly fee")
+
+
+def test_statement_events_offer_buys_so_history_can_name_them(client):
+    bank = cash_account_today(client, "Buy Bank", 5000)
+    stock = a(client, "post", "/holdings", {"asset_type": "stock", "name": "Acme", "symbol": "ACME", "country": "United States", "account": "Brk", "currency": "USD"}).get_json()["id"]
+    r = a(client, "post", f"/holdings/{stock}/transactions", {"transaction_type": "buy", "transaction_date": "2026-11-17", "quantity": 10, "price_per_unit": 25, "funding_source_holding_id": bank})
+    assert r.status_code == 201, r.get_json()
+    events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
+    assert ("Bought 10 ACME", -250.0, "2026-11-17") in [(e["description"], e["amount"], e["date"]) for e in events]

@@ -633,6 +633,28 @@ def create_app():
                 "amount": -float(t.amount) if out else float(t.amount),
                 "description": f"Transfer to {t.to_name}" if out else f"Transfer from {t.from_name}",
             })
+        # Buys have no link to the account that paid for them, so they are offered as candidates in
+        # the account's own currency; the page only uses one when its cost equals a balance change.
+        holding = get_authorized_holding(holding_id)
+        if holding.asset_type == "cash":
+            buys = (
+                HoldingTransaction.query.filter(
+                    HoldingTransaction.user_id == g.user_id,
+                    HoldingTransaction.transaction_type == "buy",
+                    HoldingTransaction.deleted_at.is_(None),
+                    HoldingTransaction.currency == holding.currency,
+                )
+                .order_by(HoldingTransaction.transaction_date.desc(), HoldingTransaction.id.desc())
+                .limit(3000)
+                .all()
+            )
+            names = {h.id: (h.symbol or h.name) for h in Holding.query.filter(Holding.id.in_({b.holding_id for b in buys} or {-1})).all()}
+            for b in buys:
+                events.append({
+                    "date": b.transaction_date.isoformat(),
+                    "amount": -(float(b.quantity) * float(b.price_per_unit) + float(b.fees or 0)),
+                    "description": f"Bought {float(b.quantity):g} {names.get(b.holding_id, '')}".strip(),
+                })
         return jsonify(events)
 
     @app.route("/holdings/<int:holding_id>/transactions", methods=["POST"])
