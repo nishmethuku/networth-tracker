@@ -189,3 +189,35 @@ def test_mutual_fund_latest_nav_falls_back_to_mfapi(monkeypatch):
     assert utils._get_price_from_mftool("105758") == 208.2
     assert seen["url"] == "https://api.mfapi.in/mf/105758/latest"
     assert utils._get_price_from_mftool("../etc") is None
+
+
+def test_bse_code_falls_back_to_bse_quote_service_then_google(monkeypatch):
+    from backend import utils
+
+    monkeypatch.setattr(utils, "_get_price_from_yahoo", lambda t: None)
+    utils._PRICE_CACHE.clear()
+
+    class Resp:
+        def __init__(self, payload=None, text=""):
+            self._payload, self.text = payload, text
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._payload
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        if "bseindia" in url:
+            return Resp({"CurrRate": {"LTP": "403.90"}})
+        return Resp(text='<div data-last-price="401.5">')
+
+    monkeypatch.setattr(utils.requests, "get", fake_get)
+    assert utils.get_current_stock_price("524717.BO", "stock") == 403.9
+    utils._PRICE_CACHE.clear()
+    monkeypatch.setattr(utils, "_get_price_from_bse", lambda code: None)
+    assert utils.get_current_stock_price("524717.BO", "stock") == 401.5
+    utils._PRICE_CACHE.clear()
