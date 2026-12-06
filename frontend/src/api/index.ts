@@ -112,6 +112,10 @@ export async function fetchStatementEvents(holdingId: number | string): Promise<
   return (await api.get(`/holdings/${holdingId}/statement-events`)) || [];
 }
 
+export async function repairHistory(holdingId: number | string, dryRun: boolean): Promise<{ changed: number }> {
+  return api.post(`/holdings/${holdingId}/repair-history${dryRun ? "?dry_run=1" : ""}`, {});
+}
+
 export async function createTransaction(holdingId: number | string, payload: any) {
   const data = await api.post(`/holdings/${holdingId}/transactions`, payload);
   return mapTransaction(data);
