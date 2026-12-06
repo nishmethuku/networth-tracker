@@ -954,6 +954,7 @@ def test_backdated_expense_lowers_the_balance_the_account_shows_now():
     v = build_funding_valuation(holding, vals, 50.0, "USD", date(2026, 11, 5), "u", apply_to_current=True)
     assert v.value == 350.0
     assert v.valuation_date == date(2026, 11, 10)
+    assert v.event_date == date(2026, 11, 5)
 
 
 def test_deleting_that_expense_puts_the_money_back_on_the_current_balance():
