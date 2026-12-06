@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import Card from "../Card";
 import { fetchBudgetEntries, fetchBudgetCategories } from "../../api";
 import { groupBreakdown } from "../../utils/categoryTree";
-import { categoryTotals } from "../../utils/categoryTotals";
+import { categoryTotals, topEntries } from "../../utils/categoryTotals";
 import { getBudgetCategoryLabel } from "../../constants/enums";
-import { formatCurrencyForDisplay, todayISO } from "../../utils/formatters";
+import { formatCurrencyForDisplay, formatDateISO, todayISO } from "../../utils/formatters";
 
 const PERIODS = [
   { value: "month", label: "Monthly", noun: "this month" },
@@ -67,12 +67,14 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
     staleTime: 60_000,
   });
   const [open, setOpen] = useState({});
+  const [view, setView] = useState("categories");
   const { rows, total } = useMemo(() => categoryTotals(data, type, period, anchor, currency), [data, type, period, anchor, currency]);
   // Top-level categories first; a subcategory is only listed once its category is opened.
   const groups = useMemo(() => {
     const parents = categoryInfo?.parents?.[type] || {};
     return groupBreakdown(rows.map((r) => ({ category: r.category, amount: r.amount, parent: parents[r.category] })));
   }, [rows, categoryInfo, type]);
+  const top = useMemo(() => topEntries(data, type, period, anchor, currency), [data, type, period, anchor, currency]);
   const thisYear = Number(today.slice(0, 4));
   const firstYear = Math.min(thisYear, ...(data || []).map((e) => Number(e.entryDate.slice(0, 4))).filter(Boolean));
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
@@ -110,6 +112,15 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", margin: "0.5rem 0 0.75rem" }}>
         <Choice options={TYPES} value={type} onChange={setType} label="Expenses or income" />
         <Choice options={PERIODS} value={period} onChange={setPeriod} label="Time period" />
+        <Choice
+          options={[
+            { value: "categories", label: "By category" },
+            { value: "top", label: type === "expense" ? "Top expenses" : "Top income" },
+          ]}
+          value={view}
+          onChange={setView}
+          label="View"
+        />
         {period === "month" && (
           <input
             type="month"
@@ -180,101 +191,131 @@ export default function CategoryBreakdownCard({ currency, householdId }) {
           >
             {money(total)}
           </div>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.6rem" }} aria-label={`${typeLabel} by category`}>
-            {groups.map((g) => {
-              const pct = total > 0 ? (g.total / total) * 100 : 0;
-              const expandable = g.children.length > 0;
-              const isOpen = !!open[`${type}:${g.category}`];
-              return (
-                <li key={g.category}>
-                  <div
-                    role={expandable ? "button" : undefined}
-                    tabIndex={expandable ? 0 : undefined}
-                    aria-expanded={expandable ? isOpen : undefined}
-                    onClick={expandable ? () => setOpen({ ...open, [`${type}:${g.category}`]: !isOpen }) : undefined}
-                    onKeyDown={
-                      expandable
-                        ? (e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setOpen({ ...open, [`${type}:${g.category}`]: !isOpen });
+          {view === "top" ? (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }} aria-label={type === "expense" ? "Top expenses" : "Top income"}>
+              {top.map((e) => (
+                <li
+                  key={e.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                    padding: "0.4rem 0",
+                    borderTop: "1px solid var(--border-light)",
+                    fontSize: "0.875rem",
+                    color: "var(--text)",
+                  }}
+                >
+                  <span style={{ minWidth: 0 }}>
+                    {e.description || getBudgetCategoryLabel(e.category)}{" "}
+                    <span style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
+                      · {getBudgetCategoryLabel(e.category)} · {formatDateISO(e.entryDate)}
+                    </span>
+                  </span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{money(e.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul
+              style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.6rem" }}
+              aria-label={`${typeLabel} by category`}
+            >
+              {groups.map((g) => {
+                const pct = total > 0 ? (g.total / total) * 100 : 0;
+                const expandable = g.children.length > 0;
+                const isOpen = !!open[`${type}:${g.category}`];
+                return (
+                  <li key={g.category}>
+                    <div
+                      role={expandable ? "button" : undefined}
+                      tabIndex={expandable ? 0 : undefined}
+                      aria-expanded={expandable ? isOpen : undefined}
+                      onClick={expandable ? () => setOpen({ ...open, [`${type}:${g.category}`]: !isOpen }) : undefined}
+                      onKeyDown={
+                        expandable
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setOpen({ ...open, [`${type}:${g.category}`]: !isOpen });
+                              }
                             }
-                          }
-                        : undefined
-                    }
-                    style={{ cursor: expandable ? "pointer" : "default" }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: "0.875rem",
-                        gap: "0.5rem",
-                        color: "var(--text)",
-                      }}
-                    >
-                      <span>
-                        {expandable && <span aria-hidden="true">{isOpen ? "▾ " : "▸ "}</span>}
-                        {getBudgetCategoryLabel(g.category)}
-                      </span>
-                      <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
-                        {money(g.total)} · {Math.round(pct)}%
-                      </span>
-                    </div>
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        height: "0.4rem",
-                        background: "var(--border)",
-                        borderRadius: "999px",
-                        marginTop: "0.25rem",
-                        overflow: "hidden",
-                      }}
+                          : undefined
+                      }
+                      style={{ cursor: expandable ? "pointer" : "default" }}
                     >
                       <div
                         style={{
-                          width: `${pct}%`,
-                          height: "100%",
-                          background: type === "income" ? "var(--success)" : "var(--text-secondary)",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: "0.875rem",
+                          gap: "0.5rem",
+                          color: "var(--text)",
                         }}
-                      />
+                      >
+                        <span>
+                          {expandable && <span aria-hidden="true">{isOpen ? "▾ " : "▸ "}</span>}
+                          {getBudgetCategoryLabel(g.category)}
+                        </span>
+                        <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+                          {money(g.total)} · {Math.round(pct)}%
+                        </span>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          height: "0.4rem",
+                          background: "var(--border)",
+                          borderRadius: "999px",
+                          marginTop: "0.25rem",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            background: type === "income" ? "var(--success)" : "var(--text-secondary)",
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  {expandable && isOpen && (
-                    <ul style={{ listStyle: "none", margin: "0.4rem 0 0", padding: "0 0 0 1.1rem", display: "grid", gap: "0.3rem" }}>
-                      {g.own > 0 && (
-                        <li
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            fontSize: "0.8125rem",
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          <span>Other in {getBudgetCategoryLabel(g.category)}</span>
-                          <span style={{ fontFamily: "var(--font-mono)" }}>{money(g.own)}</span>
-                        </li>
-                      )}
-                      {g.children.map((c) => (
-                        <li
-                          key={c.category}
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            fontSize: "0.8125rem",
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          <span>{getBudgetCategoryLabel(c.category)}</span>
-                          <span style={{ fontFamily: "var(--font-mono)" }}>{money(c.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    {expandable && isOpen && (
+                      <ul style={{ listStyle: "none", margin: "0.4rem 0 0", padding: "0 0 0 1.1rem", display: "grid", gap: "0.3rem" }}>
+                        {g.own > 0 && (
+                          <li
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              fontSize: "0.8125rem",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            <span>Other in {getBudgetCategoryLabel(g.category)}</span>
+                            <span style={{ fontFamily: "var(--font-mono)" }}>{money(g.own)}</span>
+                          </li>
+                        )}
+                        {g.children.map((c) => (
+                          <li
+                            key={c.category}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              fontSize: "0.8125rem",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            <span>{getBudgetCategoryLabel(c.category)}</span>
+                            <span style={{ fontFamily: "var(--font-mono)" }}>{money(c.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </>
       )}
       <p style={{ margin: "0.75rem 0 0", fontSize: "0.875rem" }}>
