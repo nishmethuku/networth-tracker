@@ -60,3 +60,31 @@ export function categoryTotals(
     .sort((a, b) => b.amount - a.amount);
   return { rows, total };
 }
+
+export interface TopEntry extends CategoryEntry {
+  id: string | number;
+  description?: string | null;
+}
+
+/** The biggest single expenses or income entries in the period, largest first. Card payments are left out of expenses. */
+export function topEntries(
+  entries: TopEntry[] | null | undefined,
+  type: "expense" | "income",
+  period: CategoryPeriod,
+  anchor: string,
+  currency: string,
+  limit = 10,
+): TopEntry[] {
+  const { start, end } = periodRange(anchor, period);
+  return (entries ?? [])
+    .filter(
+      (e) =>
+        e.entryType === type &&
+        e.currency === currency &&
+        e.entryDate >= start &&
+        e.entryDate <= end &&
+        !(type === "expense" && isNonSpendingCategory(e.category)),
+    )
+    .sort((a, b) => b.amount - a.amount || b.entryDate.localeCompare(a.entryDate))
+    .slice(0, limit);
+}

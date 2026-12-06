@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryTotals, periodRange } from "../categoryTotals";
+import { categoryTotals, periodRange, topEntries } from "../categoryTotals";
 
 const e = (entryType: string, entryDate: string, amount: number, category: string, currency = "USD") => ({
   entryType,
@@ -40,5 +40,17 @@ describe("categoryTotals", () => {
     expect(september.rows.map((r) => [r.category, r.amount])).toEqual([["travel", 999]]);
     const income = categoryTotals(entries, "income", "year", "2026-12-06", "USD");
     expect(income.rows).toEqual([{ category: "salary", amount: 5000, sharePct: 100 }]);
+  });
+
+  it("lists the biggest single entries in the period", () => {
+    const entries = [
+      { ...e("expense", "2026-12-02", 100, "food"), id: 1 },
+      { ...e("expense", "2026-12-04", 300, "rent"), id: 2 },
+      { ...e("expense", "2026-11-04", 900, "travel"), id: 3 },
+      { ...e("income", "2026-12-01", 5000, "salary"), id: 4 },
+    ];
+    expect(topEntries(entries, "expense", "month", "2026-12-06", "USD").map((x) => x.id)).toEqual([2, 1]);
+    expect(topEntries(entries, "expense", "quarter", "2026-12-06", "USD", 1).map((x) => x.id)).toEqual([3]);
+    expect(topEntries(entries, "income", "year", "2026-12-06", "USD").map((x) => x.id)).toEqual([4]);
   });
 });

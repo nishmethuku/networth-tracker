@@ -1,5 +1,9 @@
 # Changelog
 
+## Top expenses
+
+- The home page category card has a "Top expenses" (or "Top income") view next to "By category", listing the 10 biggest single entries in the month, quarter or year you picked.
+
 ## Credit card history
 
 - On the Liabilities page, tap a card or loan name to see its history: spending charged to it and payments made to it, with the date, description and the account a payment came from. Payments recorded from now on are kept in the history; payments made before this update are not.
