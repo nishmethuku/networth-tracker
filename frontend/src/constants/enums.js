@@ -69,6 +69,7 @@ export const CASH_FLOW_FILTER_OPTIONS = [
   { value: "expense", label: "Expenses" },
   { value: "income", label: "Income" },
   { value: "transfer", label: "Transfers" },
+  { value: "card", label: "Credit card activity" },
 ];
 
 export const ASSET_TYPE_LABELS = {

@@ -108,6 +108,10 @@ export async function fetchHoldingTransactions(holdingId: number | string) {
   return (data || []).map(mapTransaction);
 }
 
+export async function fetchStatementEvents(holdingId: number | string): Promise<{ date: string; amount: number; description: string }[]> {
+  return (await api.get(`/holdings/${holdingId}/statement-events`)) || [];
+}
+
 export async function createTransaction(holdingId: number | string, payload: any) {
   const data = await api.post(`/holdings/${holdingId}/transactions`, payload);
   return mapTransaction(data);

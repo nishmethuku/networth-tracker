@@ -20,7 +20,6 @@ import GoalsCard from "./dashboard/GoalsCard";
 import EmergencyFundCard from "./dashboard/EmergencyFundCard";
 const MoverHeatGrid = lazy(() => import("./dashboard/MoverHeatGrid"));
 const ReturnsByTypeChart = lazy(() => import("./dashboard/ReturnsByTypeChart"));
-const CagrHistogram = lazy(() => import("./dashboard/CagrHistogram"));
 import StressTestCard from "./dashboard/StressTestCard";
 import MoneyHealthCard from "./dashboard/MoneyHealthCard";
 import ChangeOverTimeCard from "./dashboard/ChangeOverTimeCard";
@@ -588,26 +587,6 @@ export default function Dashboard() {
                 <ErrorBoundary mode="section" fallbackMessage="Couldn't compute returns by asset type.">
                   <ChartBoundary>
                     <ReturnsByTypeChart holdings={holdings} />
-                  </ChartBoundary>
-                </ErrorBoundary>
-              </Card>
-            </div>
-          )}
-
-          {show("cagr") && (
-            <div style={{ marginBottom: "1.5rem" }}>
-              <Card
-                title={
-                  <>
-                    CAGR by Holding
-                    <InfoTip term="cagr" />
-                  </>
-                }
-                subtitle="Annualized return (XIRR) per holding, plus your overall portfolio CAGR"
-              >
-                <ErrorBoundary mode="section" fallbackMessage="Couldn't compute CAGR by holding.">
-                  <ChartBoundary>
-                    <CagrHistogram holdings={holdings} portfolioXirr={dashboard.portfolioXirr} />
                   </ChartBoundary>
                 </ErrorBoundary>
               </Card>

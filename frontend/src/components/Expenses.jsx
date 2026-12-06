@@ -92,7 +92,6 @@ export default function Expenses() {
   const [formOpen, setFormOpen] = useState(!isMobile);
   const [insightsOpen, setInsightsOpen] = useState(!isMobile);
   const [day, setDay] = useState(null);
-  const [allMonths, setAllMonths] = useState(false);
   const [minAmt, setMinAmt] = useState("");
   const [maxAmt, setMaxAmt] = useState("");
   const [sortBiggest, setSortBiggest] = useState(false);
@@ -120,8 +119,17 @@ export default function Expenses() {
     queryFn: () => fetchBudgetEntries({ householdId: currentHouseholdId, dateFrom: `${month}-01`, dateTo: lastDayOf(month) }),
   });
 
-  // The last six months, for searching every month and comparing with last month.
+  // The last six months, for comparing with last month.
   const { data: recent } = useRecentEntries(currentHouseholdId);
+
+  // Searching or filtering looks through every month, not just the one on screen.
+  const searching = Boolean(search || categoryFilter || paidWith);
+  const { data: everything } = useQuery({
+    queryKey: ["budget-entries", currentHouseholdId, "all"],
+    queryFn: () => fetchBudgetEntries({ householdId: currentHouseholdId }),
+    enabled: searching,
+    staleTime: 30_000,
+  });
 
   useEffect(() => {
     function onKey(e) {
@@ -213,7 +221,13 @@ export default function Expenses() {
     [cashAccounts, cards],
   );
 
-  const source = allMonths && search ? recent : entries;
+  const paidFromNames = useMemo(() => new Map(paidWithChoices.map((c) => [c.value, c.label])), [paidWithChoices]);
+  const paidFromLabel = (e) =>
+    (e.fundingHoldingId && paidFromNames.get(`h:${e.fundingHoldingId}`)) ||
+    (e.chargedLiabilityId && paidFromNames.get(`l:${e.chargedLiabilityId}`)) ||
+    "";
+
+  const source = searching ? everything ?? recent ?? entries : entries;
   const visible = useMemo(() => {
     let found = filterByAmount(filterEntries(source, search, categoryFilter, getBudgetCategoryLabel), minAmt, maxAmt);
     if (paidWith) {
@@ -226,8 +240,8 @@ export default function Expenses() {
     return day ? found.filter((e) => e.entryDate === day) : found;
   }, [source, search, categoryFilter, paidWith, day, minAmt, maxAmt]);
   const days = useMemo(
-    () => groupByDay(visible, allMonths && search ? null : month, currency),
-    [visible, month, currency, allMonths, search],
+    () => groupByDay(visible, searching ? null : month, currency),
+    [visible, month, currency, searching],
   );
   const categoryChoices = useMemo(
     () => [...new Set([...(entries || []).map((e) => e.category), ...(categoryFilter ? [categoryFilter] : [])])].sort(),
@@ -303,6 +317,11 @@ export default function Expenses() {
       <div style={{ fontWeight: 500, flex: 1, color: "var(--text)", fontSize: "0.9375rem", minWidth: 0 }}>
         {getBudgetCategoryLabel(e.category)}
         {e.description ? <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}> — {e.description}</span> : null}
+        {paidFromLabel(e) && (
+          <span style={{ display: "block", color: "var(--text-muted)", fontSize: "0.75rem", fontWeight: 400 }}>
+            {e.entryType === "income" ? "Into" : "Paid from"} {paidFromLabel(e)}
+          </span>
+        )}
         {e.entryType === "expense" && isNonSpendingCategory(e.category) && (
           <span style={{ display: "block", color: "var(--text-muted)", fontSize: "0.75rem", fontWeight: 400 }}>
             Card payment, not counted as spending
@@ -520,10 +539,6 @@ export default function Expenses() {
             onChange={(e) => setSearch(e.target.value)}
             style={{ ...selectStyle, flex: "1 1 12rem" }}
           />
-          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
-            <input type="checkbox" checked={allMonths} onChange={(e) => setAllMonths(e.target.checked)} />
-            Search all months
-          </label>
           <select
             aria-label="Filter by category"
             value={categoryFilter}

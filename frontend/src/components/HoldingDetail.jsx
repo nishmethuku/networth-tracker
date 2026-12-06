@@ -15,6 +15,7 @@ import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import {
   fetchHolding,
   fetchHoldingTransactions,
+  fetchStatementEvents,
   fetchHoldingValuations,
   fetchHoldingPriceHistory,
   createValuation,
@@ -246,6 +247,30 @@ export default function HoldingDetail() {
     queryFn: () => fetchHoldingValuations(id),
     enabled: !!holding && !quantityBased,
   });
+
+  const isCash = holding?.assetType === "cash";
+  const { data: statementEvents } = useQuery({
+    queryKey: ["holding-statement", id],
+    queryFn: () => fetchStatementEvents(id),
+    enabled: !!holding && isCash,
+  });
+  // Each balance reads like a statement line: what changed it, by how much, and the balance after.
+  const statementRows = useMemo(() => {
+    const list = valuations || [];
+    const left = [...(statementEvents || [])];
+    return list.map((v, i) => {
+      const older = list[i + 1];
+      const change = older ? v.value - older.value : null;
+      let label = v.notes || "Balance update";
+      if (change !== null) {
+        const at = left.findIndex((e) => e.date === v.valuationDate && Math.abs(e.amount - change) < 0.01);
+        if (at >= 0) label = left.splice(at, 1)[0].description;
+      } else if (!v.notes) {
+        label = "Opening balance";
+      }
+      return { v, change, label };
+    });
+  }, [valuations, statementEvents]);
 
   const { data: priceHistory } = useQuery({
     queryKey: ["holding-price-history", id],
@@ -561,14 +586,26 @@ export default function HoldingDetail() {
                   <thead>
                     <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
                       <th style={{ padding: "0.6rem" }}>Date</th>
-                      <th style={{ padding: "0.6rem" }}>Value</th>
+                      <th style={{ padding: "0.6rem" }}>Description</th>
+                      <th style={{ padding: "0.6rem" }}>Change</th>
+                      <th style={{ padding: "0.6rem" }}>Balance</th>
                       <th style={{ padding: "0.6rem" }}></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {valuations.map((v) => (
+                    {statementRows.map(({ v, change, label }) => (
                       <tr key={v.id} style={{ borderBottom: "1px solid var(--border-light)" }}>
                         <td style={{ padding: "0.6rem" }}>{formatDateISO(v.valuationDate)}</td>
+                        <td style={{ padding: "0.6rem", color: "var(--text-secondary)" }}>{label}</td>
+                        <td
+                          style={{
+                            padding: "0.6rem",
+                            fontFamily: "var(--font-mono)",
+                            color: change === null ? "var(--text-muted)" : change >= 0 ? "var(--success)" : "var(--danger)",
+                          }}
+                        >
+                          {change === null ? "" : `${change >= 0 ? "+" : "−"}${formatCurrencyForDisplay(Math.abs(change), v.currency)}`}
+                        </td>
                         <td style={{ padding: "0.6rem", fontFamily: "var(--font-mono)", fontWeight: 600 }}>
                           {formatCurrencyForDisplay(v.value, v.currency)}
                         </td>

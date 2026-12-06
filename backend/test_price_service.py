@@ -165,3 +165,27 @@ def test_unknown_yahoo_ticker_is_not_asked_about_again(monkeypatch):
     assert utils.get_historical_price_from_yahoo("GONE.NS", date.today()) is None
     assert len(calls) == 1
     utils._yahoo_unknown.clear()
+
+
+def test_mutual_fund_latest_nav_falls_back_to_mfapi(monkeypatch):
+    from backend import utils
+
+    monkeypatch.setattr(utils, "_nav_from_mftool_library", lambda code: None)
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [{"date": "03-12-2026", "nav": "208.20000"}], "status": "SUCCESS"}
+
+    seen = {}
+
+    def fake_get(url, timeout):
+        seen["url"] = url
+        return FakeResponse()
+
+    monkeypatch.setattr(utils.requests, "get", fake_get)
+    assert utils._get_price_from_mftool("105758") == 208.2
+    assert seen["url"] == "https://api.mfapi.in/mf/105758/latest"
+    assert utils._get_price_from_mftool("../etc") is None

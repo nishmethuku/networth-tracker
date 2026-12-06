@@ -25,7 +25,6 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
   { id: "breakdown", label: "Net worth breakdown" },
   { id: "benchmark", label: "You vs the market" },
   { id: "returns", label: "Returns by asset type" },
-  { id: "cagr", label: "CAGR by holding" },
   { id: "movers", label: "Top gainers and losers" },
 ];
 
