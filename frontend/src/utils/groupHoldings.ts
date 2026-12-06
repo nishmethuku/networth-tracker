@@ -4,7 +4,9 @@ import { pooledXirr } from "./xirr";
 export function groupLots<T extends Record<string, any>>(holdings: T[]): (T & { lots: T[] })[] {
   const groups = new Map<string, T[]>();
   for (const h of holdings) {
-    const key = `${h.assetType}|${(h.symbol || h.name || "").toUpperCase()}|${h.currency}`;
+    // RELIANCE and RELIANCE.NS are the same stock typed two ways.
+    const symbol = (h.symbol || h.name || "").toUpperCase().replace(/\.(NS|NSE|BO|BSE)$/, "");
+    const key = `${h.assetType}|${symbol}|${h.currency}`;
     const list = groups.get(key);
     if (list) list.push(h);
     else groups.set(key, [h]);

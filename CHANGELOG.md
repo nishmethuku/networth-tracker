@@ -51,6 +51,7 @@
 
 ## One row per stock in the net worth breakdown
 
+- RELIANCE and RELIANCE.NS (the same stock typed two ways) now count as one stock in the groupings.
 - In the home page net worth breakdown, several purchases of the same stock in one account show as one row (like AMZN (7)) with the combined value and return, the same as on the Portfolio page.
 
 ## BSE stock prices
