@@ -110,7 +110,8 @@ export default function Transactions() {
             !filters.assetType ||
             h.assetType === (CASH_FLOW_FILTER_OPTIONS.some((o) => o.value === filters.assetType) ? "cash" : filters.assetType),
         )
-        .map((h) => (h.account || "").trim())
+        // A holding with no account name (real estate, retirals, fixed deposits) is listed under its own name.
+        .map((h) => (h.account || "").trim() || (h.name || "").trim())
         .filter(Boolean),
     ),
   ];

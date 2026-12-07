@@ -798,7 +798,7 @@ def create_app():
             if not flow_kind
             and (not asset_type or h.asset_type == asset_type)
             and (not country or h.country == country)
-            and (not account or (h.account or "").strip().lower() == account)
+            and (not account or ((h.account or "").strip() or h.name.strip()).lower() == account)
             and (not search or search in (h.symbol or "").lower() or search in h.name.lower())
         ]
 
@@ -832,7 +832,9 @@ def create_app():
         # Income, expenses and transfers between accounts. They carry no account of their own in
         # the filter, so they are left out when a specific account or country is chosen.
         flow_rows = []
-        account_holding_ids = [h.id for h in holdings if account and (h.account or "").strip().lower() == account]
+        account_holding_ids = [
+            h.id for h in holdings if account and ((h.account or "").strip() or h.name.strip()).lower() == account
+        ]
         if not country and (not asset_type or flow_kind):
             entry_q = BudgetEntry.query.filter(BudgetEntry.user_id == g.user_id)
             if household_id_param:
