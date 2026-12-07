@@ -406,3 +406,22 @@ def test_holding_with_no_account_name_is_filtered_by_its_own_name(client):
     rows = a(client, "get", "/transactions?account=lake%20house%20plot").get_json()
     assert rows and all(r["holding_id"] == hid for r in rows)
     assert not [r for r in a(client, "get", "/transactions?account=nothing%20like%20this").get_json()]
+
+
+def test_card_payment_shows_on_transactions_account_history_and_card_history(client):
+    bank = cash_account_today(client, "Pay Source", 900)
+    card = a(client, "post", "/liabilities", {"name": "Bill Visa", "liability_type": "credit_card", "currency": "USD", "current_balance": 400}).get_json()["id"]
+    r = a(client, "post", f"/liabilities/{card}/payments", {"amount": 150, "funding_source_holding_id": bank, "payment_date": date.today().isoformat()})
+    assert r.status_code == 201, r.get_json()
+    # The card filter lists the payment with the card's name and the account it came from.
+    rows = a(client, "get", "/transactions?asset_type=card").get_json()
+    pay = next(x for x in rows if x["holding_name"] == "Payment to Bill Visa")
+    assert (pay["price_per_unit"], pay["paid_from"]) == (150, "Pay Source")
+    # All types lists it too, and so does the paying account's filter.
+    assert any(x["holding_name"] == "Payment to Bill Visa" for x in a(client, "get", "/transactions").get_json())
+    assert any(x["holding_name"] == "Payment to Bill Visa" for x in a(client, "get", "/transactions?account=bank").get_json())
+    # The paying account's own history names the line after the card.
+    events = a(client, "get", f"/holdings/{bank}/statement-events").get_json()
+    assert any(e["description"] == "Payment to Bill Visa" and e["amount"] == -150 for e in events)
+    vals = a(client, "get", f"/holdings/{bank}/valuations").get_json()
+    assert any(v["notes"] == "Payment to Bill Visa" for v in vals)

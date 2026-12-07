@@ -62,6 +62,7 @@ from .models import (
     HoldingTransaction,
     HoldingValuation,
     Liability,
+    LiabilityPayment,
     PriceHistory,
     db,
 )
@@ -634,6 +635,21 @@ def create_app():
                 "amount": -float(t.amount) if out else float(t.amount),
                 "description": f"Transfer to {t.to_name}" if out else f"Transfer from {t.from_name}",
             })
+        # Payments on a card or loan made from this account.
+        card_names_by_id = {lb.id: lb.name for lb in Liability.query.filter_by(user_id=g.user_id).all()}
+        for pay in (
+            LiabilityPayment.query.filter(
+                LiabilityPayment.user_id == g.user_id, LiabilityPayment.paid_from_name == get_authorized_holding(holding_id).name
+            )
+            .order_by(LiabilityPayment.payment_date.desc(), LiabilityPayment.id.desc())
+            .limit(2000)
+            .all()
+        ):
+            events.append({
+                "date": pay.payment_date.isoformat(),
+                "amount": -float(pay.amount),
+                "description": f"Payment to {card_names_by_id.get(pay.liability_id, 'a card')}",
+            })
         # Buys have no link to the account that paid for them, so they are offered as candidates in
         # the account's own currency; the page only uses one when its cost equals a balance change.
         holding = get_authorized_holding(holding_id)
@@ -911,6 +927,31 @@ def create_app():
                         "transaction_date": tr.transfer_date.isoformat(), "quantity": 1, "price_per_unit": tr.amount,
                         "currency": tr.currency, "fees": 0, "notes": tr.note,
                         "tags": [], "created_at": tr.created_at.isoformat() if tr.created_at else None,
+                        "holding_name": label, "holding_symbol": None, "asset_type": "cash_flow", "country": None,
+                    })
+            if not flow_kind or flow_kind in ("transfer", "card"):
+                # Payments made on a card or loan from the Liabilities page.
+                card_by_id = {lb.id: lb.name for lb in Liability.query.filter_by(user_id=g.user_id).all()}
+                account_names = {h.name.strip().lower() for h in holdings if h.id in account_holding_ids}
+                pay_q = LiabilityPayment.query.filter(LiabilityPayment.user_id == g.user_id)
+                if date_from:
+                    pay_q = pay_q.filter(LiabilityPayment.payment_date >= date.fromisoformat(date_from))
+                if date_to:
+                    pay_q = pay_q.filter(LiabilityPayment.payment_date <= date.fromisoformat(date_to))
+                pay_q = pay_q.order_by(LiabilityPayment.payment_date.desc(), LiabilityPayment.id.desc())
+                for p in pay_q.limit(2000).all():
+                    card_name = card_by_id.get(p.liability_id, "a card")
+                    label = f"Payment to {card_name}"
+                    if account and (p.paid_from_name or "").strip().lower() not in account_names and card_name.strip().lower() != account:
+                        continue
+                    if search and search not in label.lower():
+                        continue
+                    transfer_total += 1
+                    flow_rows.append({
+                        "id": f"payment-{p.id}", "holding_id": None, "transaction_type": "transfer",
+                        "transaction_date": p.payment_date.isoformat(), "quantity": 1, "price_per_unit": p.amount,
+                        "currency": p.currency, "fees": 0, "notes": None, "paid_from": p.paid_from_name,
+                        "tags": [], "created_at": p.created_at.isoformat() if p.created_at else None,
                         "holding_name": label, "holding_symbol": None, "asset_type": "cash_flow", "country": None,
                     })
 

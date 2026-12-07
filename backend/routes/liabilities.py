@@ -216,7 +216,7 @@ def register(app, h):
             source_holding = get_authorized_holding(funding_source_id, require_write=True)
             source_valuations = HoldingValuation.query.filter_by(holding_id=source_holding.id).all()
             try:
-                funding_valuation = build_funding_valuation(source_holding, source_valuations, amount, currency, paid_on, g.user_id, require_funds=True, apply_to_current=True)
+                funding_valuation = build_funding_valuation(source_holding, source_valuations, amount, currency, paid_on, g.user_id, notes=f"Payment to {liability.name}", require_funds=True, apply_to_current=True)
             except ValueError as e:
                 db.session.rollback()
                 return jsonify({"error": str(e)}), 400
