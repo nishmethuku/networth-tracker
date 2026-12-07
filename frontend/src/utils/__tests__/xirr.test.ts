@@ -57,6 +57,12 @@ describe("groupLots", () => {
     expect((g[0] as any).xirr).not.toBeNull();
   });
 
+  it("treats RELIANCE and RELIANCE.NS as one stock", () => {
+    const a = { ...lot(1, 10, 1000, 2000, []), symbol: "RELIANCE", currency: "INR" };
+    const b = { ...lot(2, 5, 500, 900, []), symbol: "RELIANCE.NS", currency: "INR" };
+    expect(groupLots([a, b])).toHaveLength(1);
+  });
+
   it("keeps different stocks separate", () => {
     const a = lot(1, 1, 10, 20, []);
     const b = { ...lot(2, 1, 10, 20, []), symbol: "AAPL" };

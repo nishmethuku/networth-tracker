@@ -3,6 +3,7 @@ import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { formatCurrencyForDisplay, formatPercent } from "../../utils/formatters";
 import { getAssetTypeLabel } from "../../constants/enums";
 import { computeGroupedReturn, computeReturnsByType, holdingReturn, groupBuyValueAndGain } from "../../utils/holdingReturns";
+import { groupLots } from "../../utils/groupHoldings";
 import EmptyState from "../EmptyState";
 import useIsMobile from "../../hooks/useIsMobile";
 
@@ -175,9 +176,10 @@ export default function NetWorthBreakdown({ holdings, currency, history, totalNe
 
   // ---- Level 3: holdings within one account ----
   if (drill?.account !== undefined && drill.account !== null) {
-    const holdingsInAccount = list
-      .filter((h) => h.assetType === drill.category && (h.account || "Unspecified") === drill.account)
-      .sort((a, b) => b.displayValue - a.displayValue);
+    // Several purchases of the same stock in one account are one position here, as on the Portfolio page.
+    const holdingsInAccount = groupLots(
+      list.filter((h) => h.assetType === drill.category && (h.account || "Unspecified") === drill.account),
+    ).sort((a, b) => b.displayValue - a.displayValue);
     const breadcrumbItems = [{ label: getAssetTypeLabel(drill.category) }, ...(accountRows.length > 1 ? [{ label: drill.account }] : [])];
     return (
       <div>
@@ -192,6 +194,7 @@ export default function NetWorthBreakdown({ holdings, currency, history, totalNe
               >
                 <span style={{ color: "var(--text)" }}>
                   {h.displayName}
+                  {h.lots.length > 1 && <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}> ({h.lots.length})</span>}
                   <span style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)" }}>
                     {pctOf(h.displayValue, whole)} of net worth · {pctOf(h.displayValue, categoryTotal(drill.category))} of{" "}
                     {getAssetTypeLabel(drill.category)}
