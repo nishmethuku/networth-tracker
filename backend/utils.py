@@ -372,7 +372,7 @@ def _get_price_from_google_finance(code: str):
         )
         response.raise_for_status()
         match = re.search(r'data-last-price="([\d.,]+)"', response.text) or re.search(
-            r'class="YMlKec fxKbKc">[^\d]*([\d,]+(?:\.\d+)?)<', response.text
+            r'class="YMlKec fxKbKc">\D{0,4}(\d{1,3}(?:,\d{3})*(?:\.\d{1,4})?)<', response.text
         )
         price = float(match.group(1).replace(",", "")) if match else None
         if not price:
