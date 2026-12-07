@@ -377,12 +377,29 @@ def _get_price_from_google_finance(code: str):
         price = float(match.group(1).replace(",", "")) if match else None
         if not price:
             logger.info(
-                "Google Finance gave no price for %s: status %s, %s bytes, ended at %s",
+                "Google Finance gave no price for %s: status %s, %s bytes, ended at %s, last-price attribute %s, price class %s",
                 code, response.status_code, len(response.text), response.url,
+                "data-last-price" in response.text, "YMlKec" in response.text,
             )
         return price if price and price > 0 else None
     except Exception as exc:
         logger.info("Google Finance price fetch failed for %s: %s", code, exc)
+        return None
+
+
+def _get_price_from_screener(code: str):
+    """Current price from Screener's public company page, which accepts a six digit BSE code
+    (screener.in/company/524717/). Third source for BSE-only companies."""
+    try:
+        response = requests.get(f"https://www.screener.in/company/{code}/", headers=_BROWSER_HEADERS, timeout=8)
+        response.raise_for_status()
+        match = re.search(r'Current Price.{0,300}?<span class="number">(\d{1,3}(?:,\d{3})*(?:\.\d{1,4})?)</span>', response.text, re.S)
+        price = float(match.group(1).replace(",", "")) if match else None
+        if not price:
+            logger.info("Screener gave no price for %s: status %s, %s bytes", code, response.status_code, len(response.text))
+        return price if price and price > 0 else None
+    except Exception as exc:
+        logger.info("Screener price fetch failed for %s: %s", code, exc)
         return None
 
 
@@ -498,6 +515,7 @@ def _fetch_price_with_fallbacks(ticker: str, asset_type: str = None):
             _get_price_from_yahoo(ticker)
             or _get_price_from_bse(code)
             or _get_price_from_google_finance(code)
+            or _get_price_from_screener(code)
             or _get_price_from_yahoo_search(code)
         )
 

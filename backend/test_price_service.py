@@ -241,3 +241,23 @@ def test_bse_code_is_priced_through_a_yahoo_name_symbol_when_other_sources_fail(
     monkeypatch.setattr(utils.requests, "get", lambda url, **kw: Resp())
     assert utils.get_current_stock_price("524717.BO", "stock") == 388.1
     utils._PRICE_CACHE.clear()
+
+
+def test_bse_code_is_priced_from_screener_when_google_and_bse_fail(monkeypatch):
+    from backend import utils
+
+    utils._PRICE_CACHE.clear()
+    monkeypatch.setattr(utils, "_get_price_from_yahoo", lambda t: None)
+    monkeypatch.setattr(utils, "_get_price_from_bse", lambda code: None)
+    monkeypatch.setattr(utils, "_get_price_from_google_finance", lambda code: None)
+
+    class Resp:
+        status_code = 200
+        text = '<li><span class="name">Current Price</span><span class="nowrap value">&#8377; <span class="number">1,391.5</span></span></li>'
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(utils.requests, "get", lambda url, **kw: Resp())
+    assert utils.get_current_stock_price("524717.BO", "stock") == 1391.5
+    utils._PRICE_CACHE.clear()

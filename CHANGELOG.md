@@ -1,5 +1,9 @@
 # Changelog
 
+## Screener as a source for BSE codes
+
+- Six digit BSE codes are also priced from Screener's public company page (it accepts the BSE code), after Yahoo, BSE and Google Finance.
+
 ## More sources for BSE codes
 
 - Six digit BSE codes such as 524717 are also priced through Google Finance with a consent cookie, and through a Yahoo symbol lookup, because BSE's own service refuses our server. Each failed source now logs why.
