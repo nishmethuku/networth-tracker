@@ -364,13 +364,49 @@ def _get_price_from_bse(code: str):
 def _get_price_from_google_finance(code: str):
     """Same lookup from Google Finance's public quote page, as a second source for BSE codes."""
     try:
-        response = requests.get(f"https://www.google.com/finance/quote/{code}:BOM", headers=_BROWSER_HEADERS, timeout=6)
+        response = requests.get(
+            f"https://www.google.com/finance/quote/{code}:BOM",
+            headers={**_BROWSER_HEADERS, "Accept-Language": "en-IN,en;q=0.9"},
+            cookies={"CONSENT": "YES+cb", "SOCS": "CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg"},
+            timeout=6,
+        )
         response.raise_for_status()
-        match = re.search(r'data-last-price="([\d.,]+)"', response.text)
+        match = re.search(r'data-last-price="([\d.,]+)"', response.text) or re.search(
+            r'class="YMlKec fxKbKc">\D{0,4}(\d{1,3}(?:,\d{3})*(?:\.\d{1,4})?)<', response.text
+        )
         price = float(match.group(1).replace(",", "")) if match else None
+        if not price:
+            logger.info(
+                "Google Finance gave no price for %s: status %s, %s bytes, ended at %s",
+                code, response.status_code, len(response.text), response.url,
+            )
         return price if price and price > 0 else None
     except Exception as exc:
         logger.info("Google Finance price fetch failed for %s: %s", code, exc)
+        return None
+
+
+def _get_price_from_yahoo_search(code: str):
+    """Yahoo knows some BSE-only companies under a name symbol (TITANBIO.BO) rather than the six
+    digit code, so look the code up and price whatever .BO or .NS symbol comes back."""
+    try:
+        response = requests.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": code, "quotesCount": 6, "newsCount": 0},
+            headers=_BROWSER_HEADERS,
+            timeout=6,
+        )
+        response.raise_for_status()
+        symbols = [q.get("symbol", "") for q in response.json().get("quotes", [])]
+        logger.info("Yahoo search for %s returned %s", code, symbols)
+        for symbol in symbols:
+            if symbol.endswith((".BO", ".NS")) and symbol.upper() != f"{code}.BO":
+                price = _get_price_from_yahoo(symbol)
+                if price:
+                    return price
+        return None
+    except Exception as exc:
+        logger.info("Yahoo search failed for %s: %s", code, exc)
         return None
 
 
@@ -457,7 +493,13 @@ def _fetch_price_with_fallbacks(ticker: str, asset_type: str = None):
     # Six digit BSE codes (524717.BO): Yahoo first, then BSE's own quote service, then Google Finance.
     bse = _BSE_CODE.match(ticker)
     if bse:
-        return _get_price_from_yahoo(ticker) or _get_price_from_bse(bse.group(1)) or _get_price_from_google_finance(bse.group(1))
+        code = bse.group(1)
+        return (
+            _get_price_from_yahoo(ticker)
+            or _get_price_from_bse(code)
+            or _get_price_from_google_finance(code)
+            or _get_price_from_yahoo_search(code)
+        )
 
     # For US and other non-NSE stocks:
     # 1) Try Finnhub FIRST (primary for US stocks if API key is set)

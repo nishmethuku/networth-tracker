@@ -221,3 +221,23 @@ def test_bse_code_falls_back_to_bse_quote_service_then_google(monkeypatch):
     monkeypatch.setattr(utils, "_get_price_from_bse", lambda code: None)
     assert utils.get_current_stock_price("524717.BO", "stock") == 401.5
     utils._PRICE_CACHE.clear()
+
+
+def test_bse_code_is_priced_through_a_yahoo_name_symbol_when_other_sources_fail(monkeypatch):
+    from backend import utils
+
+    utils._PRICE_CACHE.clear()
+    monkeypatch.setattr(utils, "_get_price_from_bse", lambda code: None)
+    monkeypatch.setattr(utils, "_get_price_from_google_finance", lambda code: None)
+    monkeypatch.setattr(utils, "_get_price_from_yahoo", lambda t: 388.1 if t == "TITANBIO.BO" else None)
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"quotes": [{"symbol": "524717.BO"}, {"symbol": "TITANBIO.BO"}]}
+
+    monkeypatch.setattr(utils.requests, "get", lambda url, **kw: Resp())
+    assert utils.get_current_stock_price("524717.BO", "stock") == 388.1
+    utils._PRICE_CACHE.clear()
