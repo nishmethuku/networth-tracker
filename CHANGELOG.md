@@ -1,5 +1,9 @@
 # Changelog
 
+## More sources for BSE codes
+
+- Six digit BSE codes such as 524717 are also priced through Google Finance with a consent cookie, and through a Yahoo symbol lookup, because BSE's own service refuses our server. Each failed source now logs why.
+
 ## Every account in the Transactions filter
 
 - Holdings with no account name (real estate, retirals, fixed deposits, commodities) now appear in the Transactions account filter under their own name, and picking one lists its transactions.
