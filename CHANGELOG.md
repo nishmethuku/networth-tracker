@@ -1,5 +1,10 @@
 # Changelog
 
+## Card payments show everywhere
+
+- A payment made on a card or loan from the Liabilities page now appears on Transactions (under All types, Transfers and Credit card activity, and under the paying account), named "Payment to <card>" with the account it was paid from.
+- The paying account's history names the line "Payment to <card>" instead of a vague label, including payments made before this update.
+
 ## Screener as a source for BSE codes
 
 - Six digit BSE codes are also priced from Screener's public company page (it accepts the BSE code), after Yahoo, BSE and Google Finance.
