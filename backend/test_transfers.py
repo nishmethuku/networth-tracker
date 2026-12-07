@@ -398,3 +398,11 @@ def test_expense_history_line_is_named_after_its_category(client):
     entry(client, amount=23, category="food", description="Lunch", funding_source_holding_id=bank, entry_date=date.today().isoformat())
     notes = [r["notes"] for r in a(client, "get", f"/holdings/{bank}/valuations").get_json()]
     assert "food: Lunch" in notes
+
+
+def test_holding_with_no_account_name_is_filtered_by_its_own_name(client):
+    hid = a(client, "post", "/holdings", {"asset_type": "real_estate", "name": "Lake House Plot", "country": "India", "account": "", "currency": "INR"}).get_json()["id"]
+    assert a(client, "post", f"/holdings/{hid}/valuations", {"valuation_date": "2026-11-01", "value": 5000000, "currency": "INR"}).status_code in (200, 201)
+    rows = a(client, "get", "/transactions?account=lake%20house%20plot").get_json()
+    assert rows and all(r["holding_id"] == hid for r in rows)
+    assert not [r for r in a(client, "get", "/transactions?account=nothing%20like%20this").get_json()]
