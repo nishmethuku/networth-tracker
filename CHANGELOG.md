@@ -1,5 +1,9 @@
 # Changelog
 
+## Net worth breakdown percentages add up to 100%
+
+- Each share in the Net Worth Breakdown is now a percent of total assets, not of net worth. Net worth is smaller than your assets when you have debts, so the shares used to add up to more than 100%.
+
 ## Deleting a purchase can put the money back
 
 - When you delete a buy, you can now pick the cash account to put the money back into. The full cost (shares times price, plus fees) is added back on the purchase date and later balances move with it. Choosing no account leaves every account as it was, and Undo still works in that case.
