@@ -510,7 +510,7 @@ export default function Dashboard() {
               <Card title="Net Worth Breakdown">
                 <ErrorBoundary mode="section" fallbackMessage="Couldn't load the net worth breakdown.">
                   <ChartBoundary>
-                    <NetWorthBreakdown holdings={holdings} currency={currency} history={history} totalNetWorth={dashboard.totalNetWorth} />
+                    <NetWorthBreakdown holdings={holdings} currency={currency} history={history} />
                   </ChartBoundary>
                 </ErrorBoundary>
               </Card>
