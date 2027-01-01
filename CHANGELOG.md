@@ -1,5 +1,9 @@
 # Changelog
 
+## Editing a bank line changes the balance
+
+- Changing the balance on a line in a cash account's history now moves every balance after it by the same amount, so the lines after it keep their own changes. Before, the difference landed on the next line.
+
 ## Deleting a bank line changes the balance
 
 - Deleting a line from a cash account's history now takes its change out of every balance after it, so the current balance moves by that amount. Before, the later balances stayed the same and the money showed up on a neighbouring line.

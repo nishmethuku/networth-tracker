@@ -437,3 +437,15 @@ def test_deleting_a_bank_line_takes_its_change_out_of_the_balances_after_it(clie
     after = [(r["valuation_date"], r["value"]) for r in rows if r["valuation_date"] >= "2099-01-05"]
     # The -200 line is gone, so the later line is 850 (900 - 50), not 650.
     assert after[-1] == ("2099-01-20", 850)
+
+
+def test_editing_a_bank_line_balance_moves_the_balances_after_it(client):
+    bank = cash_account_today(client, "Edit Line", 1000)
+    a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-02-05", "value": 900, "currency": "USD", "notes": "first"})
+    mid = a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-02-10", "value": 700, "currency": "USD", "notes": "edit me"}).get_json()["id"]
+    a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-02-20", "value": 650, "currency": "USD", "notes": "later"})
+    assert a(client, "put", f"/valuations/{mid}", {"value": 800}).status_code == 200
+    rows = sorted(a(client, "get", f"/holdings/{bank}/valuations").get_json(), key=lambda v: (v["valuation_date"], v["id"]))
+    tail = [(r["valuation_date"], r["value"]) for r in rows if r["valuation_date"] >= "2099-02-05"]
+    # The edited line is 800 now; the line after it still drops by 50, so it is 750, not 650.
+    assert tail == [("2099-02-05", 900), ("2099-02-10", 800), ("2099-02-20", 750)]
