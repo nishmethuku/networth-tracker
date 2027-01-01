@@ -425,3 +425,15 @@ def test_card_payment_shows_on_transactions_account_history_and_card_history(cli
     assert any(e["description"] == "Payment to Bill Visa" and e["amount"] == -150 for e in events)
     vals = a(client, "get", f"/holdings/{bank}/valuations").get_json()
     assert any(v["notes"] == "Payment to Bill Visa" for v in vals)
+
+
+def test_deleting_a_bank_line_takes_its_change_out_of_the_balances_after_it(client):
+    bank = cash_account_today(client, "Delete Line", 1000)
+    a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-01-05", "value": 900, "currency": "USD", "notes": "first"})
+    mid = a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-01-10", "value": 700, "currency": "USD", "notes": "wrong one"}).get_json()["id"]
+    a(client, "post", f"/holdings/{bank}/valuations", {"valuation_date": "2099-01-20", "value": 650, "currency": "USD", "notes": "later"})
+    assert a(client, "delete", f"/valuations/{mid}").status_code == 200
+    rows = sorted(a(client, "get", f"/holdings/{bank}/valuations").get_json(), key=lambda v: (v["valuation_date"], v["id"]))
+    after = [(r["valuation_date"], r["value"]) for r in rows if r["valuation_date"] >= "2099-01-05"]
+    # The -200 line is gone, so the later line is 850 (900 - 50), not 650.
+    assert after[-1] == ("2099-01-20", 850)

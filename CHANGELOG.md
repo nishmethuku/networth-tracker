@@ -1,5 +1,9 @@
 # Changelog
 
+## Deleting a bank line changes the balance
+
+- Deleting a line from a cash account's history now takes its change out of every balance after it, so the current balance moves by that amount. Before, the later balances stayed the same and the money showed up on a neighbouring line.
+
 ## Card payments show everywhere
 
 - A payment made on a card or loan from the Liabilities page now appears on Transactions (under All types, Transfers and Credit card activity, and under the paying account), named "Payment to <card>" with the account it was paid from.

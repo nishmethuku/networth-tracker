@@ -1108,7 +1108,16 @@ def create_app():
     @require_auth
     def delete_valuation(valuation_id):
         val = HoldingValuation.query.get_or_404(valuation_id)
-        get_authorized_holding(val.holding_id, require_write=True)
+        holding = get_authorized_holding(val.holding_id, require_write=True)
+        if holding.asset_type == "cash":
+            # A bank line records a change in the balance. Taking the line away takes its change
+            # out of every balance after it, so the money does not land on some other line.
+            ordered = sorted(HoldingValuation.query.filter_by(holding_id=holding.id).all(), key=valuation_order)
+            position = next(i for i, v in enumerate(ordered) if v.id == val.id)
+            if position > 0:
+                change = val.value - ordered[position - 1].value
+                for later in ordered[position + 1 :]:
+                    later.value = round(later.value - change, 6)
         db.session.delete(val)
         db.session.commit()
         return jsonify({"message": "Valuation deleted"}), 200
