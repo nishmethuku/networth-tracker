@@ -6,7 +6,7 @@ import useIsMobile from "../hooks/useIsMobile";
  * renders as a bottom sheet (slides up, drag-to-dismiss) instead of a
  * centered modal — matches how native mobile UIs surface confirmations.
  */
-export default function ConfirmDeleteModal({ isOpen, onConfirm, onCancel, assetName, title = "Delete Asset?", undoable = false }) {
+export default function ConfirmDeleteModal({ isOpen, onConfirm, onCancel, assetName, title = "Delete Asset?", undoable = false, children = null }) {
   const isMobile = useIsMobile();
 
   const Buttons = (
@@ -93,6 +93,7 @@ export default function ConfirmDeleteModal({ isOpen, onConfirm, onCancel, assetN
                 Are you sure you want to delete <strong>{assetName}</strong>?{" "}
                 {undoable ? "You can press Undo for a few seconds right after." : "This action cannot be undone."}
               </p>
+              {children}
               {Buttons}
             </motion.div>
           ) : (
@@ -120,7 +121,8 @@ export default function ConfirmDeleteModal({ isOpen, onConfirm, onCancel, assetN
                   Are you sure you want to delete <strong>{assetName}</strong>?{" "}
                   {undoable ? "You can press Undo for a few seconds right after." : "This action cannot be undone."}
                 </p>
-                {Buttons}
+                {children}
+              {Buttons}
               </div>
             </motion.div>
           )}

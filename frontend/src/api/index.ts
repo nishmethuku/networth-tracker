@@ -126,8 +126,9 @@ export async function updateTransaction(id: number | string, payload: any) {
   return mapTransaction(data);
 }
 
-export async function deleteTransaction(id: number | string) {
-  await api.delete(`/transactions/${id}`);
+export async function deleteTransaction(id: number | string, refundHoldingId?: number | string | null) {
+  const query = refundHoldingId ? `?refund_holding_id=${encodeURIComponent(String(refundHoldingId))}` : "";
+  await api.delete(`/transactions/${id}${query}`);
 }
 
 export async function restoreTransaction(id: number | string) {

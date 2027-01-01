@@ -449,3 +449,16 @@ def test_editing_a_bank_line_balance_moves_the_balances_after_it(client):
     tail = [(r["valuation_date"], r["value"]) for r in rows if r["valuation_date"] >= "2099-02-05"]
     # The edited line is 800 now; the line after it still drops by 50, so it is 750, not 650.
     assert tail == [("2099-02-05", 900), ("2099-02-10", 800), ("2099-02-20", 750)]
+
+
+def test_deleting_a_purchase_can_put_the_money_back_into_a_chosen_account(client):
+    bank = cash_account_today(client, "Refund Bank", 1000)
+    stock = a(client, "post", "/holdings", {"asset_type": "stock", "name": "Refund Co", "symbol": "RFND", "country": "United States", "account": "Brk", "currency": "USD"}).get_json()["id"]
+    tx = a(client, "post", f"/holdings/{stock}/transactions", {
+        "transaction_type": "buy", "transaction_date": date.today().isoformat(), "quantity": 2, "price_per_unit": 100,
+        "fees": 5, "currency": "USD", "funding_source_holding_id": bank,
+    }).get_json()["id"]
+    assert balance(client, bank) == 795
+    res = a(client, "delete", f"/transactions/{tx}?refund_holding_id={bank}")
+    assert res.status_code == 200
+    assert balance(client, bank) == 1000

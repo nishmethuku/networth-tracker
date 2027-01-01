@@ -12,6 +12,7 @@ import AddTransactionForm from "./AddTransactionForm";
 import EditHoldingForm from "./EditHoldingForm";
 import EditTransactionModal from "./EditTransactionModal";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import RefundAccountPicker from "./RefundAccountPicker";
 import {
   fetchHolding,
   fetchHoldingTransactions,
@@ -220,6 +221,7 @@ export default function HoldingDetail() {
   const [editing, setEditing] = useState(false);
   const [editingTx, setEditingTx] = useState(null);
   const [deletingTx, setDeletingTx] = useState(null);
+  const [refundAccount, setRefundAccount] = useState("");
   const toast = useToast();
 
   const {
@@ -328,11 +330,23 @@ export default function HoldingDetail() {
   }, [quantityBased, priceHistory, valuations, holding?.assetType]);
 
   const deleteTxMutation = useMutation({
-    mutationFn: deleteTransaction,
-    onSuccess: (_data, txId) => {
+    mutationFn: ({ txId, refundId }) => deleteTransaction(txId, refundId),
+    onSuccess: (_data, { txId, refundId }) => {
+      setRefundAccount("");
+      if (refundId) {
+        queryClient.invalidateQueries({ queryKey: ["holding", String(refundId)] });
+        queryClient.invalidateQueries({ queryKey: ["holding-valuations", String(refundId)] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["holding", id] });
       queryClient.invalidateQueries({ queryKey: ["holding-transactions", id] });
       queryClient.invalidateQueries({ queryKey: ["holdings"] });
+      if (refundId) {
+        // The money was already put back, so undoing would leave it counted twice.
+        toast.success("Purchase deleted and the money put back");
+        setDeletingTx(null);
+        return;
+      }
       toast.success("Transaction deleted", 8000, {
         label: "Undo",
         onClick: () =>
@@ -729,9 +743,14 @@ export default function HoldingDetail() {
         isOpen={!!deletingTx}
         title="Delete Transaction?"
         assetName={deletingTx ? `this ${deletingTx.transactionType}` : ""}
-        onConfirm={() => deleteTxMutation.mutate(deletingTx.id)}
-        onCancel={() => setDeletingTx(null)}
-      />
+        onConfirm={() => deleteTxMutation.mutate({ txId: deletingTx.id, refundId: deletingTx.transactionType === "buy" ? refundAccount : "" })}
+        onCancel={() => {
+          setDeletingTx(null);
+          setRefundAccount("");
+        }}
+      >
+        {deletingTx?.transactionType === "buy" && <RefundAccountPicker value={refundAccount} onChange={setRefundAccount} />}
+      </ConfirmDeleteModal>
     </div>
   );
 }
