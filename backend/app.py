@@ -1082,8 +1082,16 @@ def create_app():
     def update_valuation(valuation_id):
         """Fixes a wrong date or value on an existing history row."""
         val = HoldingValuation.query.get_or_404(valuation_id)
-        get_authorized_holding(val.holding_id, require_write=True)
+        holding = get_authorized_holding(val.holding_id, require_write=True)
         data = request.get_json(force=True)
+        # For a bank account, the lines after this one keep their own changes, so they are
+        # picked out now, before a new date can move this line in the order.
+        later_lines = []
+        if holding.asset_type == "cash":
+            ordered = sorted(HoldingValuation.query.filter_by(holding_id=holding.id).all(), key=valuation_order)
+            position = next(i for i, v in enumerate(ordered) if v.id == val.id)
+            later_lines = ordered[position + 1 :]
+        old_value = val.value
         if "valuation_date" in data:
             try:
                 val.valuation_date = date.fromisoformat(data["valuation_date"])
@@ -1099,6 +1107,8 @@ def create_app():
             if new_value != new_value or new_value in (float("inf"), float("-inf")):
                 return jsonify({"error": "value must be a number"}), 400
             val.value = new_value
+            for later in later_lines:
+                later.value = round(later.value + (new_value - old_value), 6)
         if "notes" in data:
             val.notes = data["notes"]
         db.session.commit()
