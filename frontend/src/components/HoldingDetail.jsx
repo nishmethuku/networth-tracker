@@ -743,7 +743,9 @@ export default function HoldingDetail() {
         isOpen={!!deletingTx}
         title="Delete Transaction?"
         assetName={deletingTx ? `this ${deletingTx.transactionType}` : ""}
-        onConfirm={() => deleteTxMutation.mutate({ txId: deletingTx.id, refundId: deletingTx.transactionType === "buy" ? refundAccount : "" })}
+        onConfirm={() =>
+          deleteTxMutation.mutate({ txId: deletingTx.id, refundId: deletingTx.transactionType === "buy" ? refundAccount : "" })
+        }
         onCancel={() => {
           setDeletingTx(null);
           setRefundAccount("");
