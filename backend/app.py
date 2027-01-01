@@ -40,6 +40,7 @@ from .holdings_service import (
     QUANTITY_BASED_TYPES,
     TRANSACTION_TYPES,
     build_dashboard,
+    build_deposit_valuation,
     build_funding_valuation,
     list_holdings_with_metrics,
     sells_more_than_held,
@@ -757,9 +758,36 @@ def create_app():
     @require_auth
     def delete_transaction(transaction_id):
         tx = get_authorized_transaction(transaction_id, require_write=True)
+        refund = None
+        # The purchase does not remember which account paid for it, so the person picks one
+        # and the full cost (shares times price, plus fees) goes back into it.
+        refund_id = request.args.get("refund_holding_id")
+        if refund_id and tx.transaction_type == "buy":
+            try:
+                source = get_authorized_holding(int(refund_id), require_write=True)
+            except ValueError:
+                return jsonify({"error": "refund_holding_id must be a number"}), 400
+            if source.asset_type != "cash":
+                return jsonify({"error": "The money can only be put back into a cash or bank account"}), 400
+            holding = Holding.query.get(tx.holding_id)
+            try:
+                refund = build_deposit_valuation(
+                    source,
+                    HoldingValuation.query.filter_by(holding_id=source.id).all(),
+                    tx.quantity * tx.price_per_unit + (tx.fees or 0),
+                    tx.currency,
+                    tx.transaction_date,
+                    g.user_id,
+                    notes=f"Put back after deleting the purchase of {holding.symbol or holding.name}",
+                    apply_to_current=True,
+                )
+            except ValueError as e:
+                db.session.rollback()
+                return jsonify({"error": str(e)}), 400
+            db.session.add(refund)
         tx.deleted_at = datetime.utcnow()
         db.session.commit()
-        return jsonify({"message": "Transaction deleted"}), 200
+        return jsonify({"message": "Transaction deleted", "refund": refund.to_dict() if refund else None}), 200
 
     @app.route("/transactions/<int:transaction_id>/restore", methods=["POST"])
     @require_auth

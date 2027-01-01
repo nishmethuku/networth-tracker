@@ -1,5 +1,9 @@
 # Changelog
 
+## Deleting a purchase can put the money back
+
+- When you delete a buy, you can now pick the cash account to put the money back into. The full cost (shares times price, plus fees) is added back on the purchase date and later balances move with it. Choosing no account leaves every account as it was, and Undo still works in that case.
+
 ## Editing a bank line changes the balance
 
 - Changing the balance on a line in a cash account's history now moves every balance after it by the same amount, so the lines after it keep their own changes. Before, the difference landed on the next line.

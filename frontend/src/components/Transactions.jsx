@@ -11,6 +11,7 @@ import TransactionCard from "./TransactionCard";
 import AddTransactionForm from "./AddTransactionForm";
 import EditTransactionModal from "./EditTransactionModal";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import RefundAccountPicker from "./RefundAccountPicker";
 import { useToast } from "../contexts/ToastContext";
 import useIsMobile from "../hooks/useIsMobile";
 import { useHousehold } from "../contexts/HouseholdContext";
@@ -54,13 +55,26 @@ export default function Transactions() {
   const queryClient = useQueryClient();
   const toast = useToast();
 
+  const [refundAccount, setRefundAccount] = useState("");
   const deleteMutation = useMutation({
-    mutationFn: (tx) => deleteTransaction(tx.id),
-    onSuccess: (_, tx) => {
+    mutationFn: ({ tx, refundId }) => deleteTransaction(tx.id, refundId),
+    onSuccess: (_, { tx, refundId }) => {
+      setRefundAccount("");
+      if (refundId) {
+        queryClient.invalidateQueries({ queryKey: ["holding", String(refundId)] });
+        queryClient.invalidateQueries({ queryKey: ["holding-valuations", String(refundId)] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["holding", String(tx.holdingId)] });
       queryClient.invalidateQueries({ queryKey: ["holding-transactions", String(tx.holdingId)] });
       queryClient.invalidateQueries({ queryKey: ["holdings"] });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      if (refundId) {
+        // The money was already put back, so undoing would leave it counted twice.
+        toast.success("Purchase deleted and the money put back");
+        setDeletingTx(null);
+        return;
+      }
       toast.success("Transaction deleted", 8000, {
         label: "Undo",
         onClick: () =>
@@ -453,9 +467,14 @@ export default function Transactions() {
         title="Delete Transaction?"
         undoable
         assetName={deletingTx ? `this ${deletingTx.transactionType} of ${deletingTx.holdingSymbol || deletingTx.holdingName}` : ""}
-        onConfirm={() => deleteMutation.mutate(deletingTx)}
-        onCancel={() => setDeletingTx(null)}
-      />
+        onConfirm={() => deleteMutation.mutate({ tx: deletingTx, refundId: deletingTx.transactionType === "buy" ? refundAccount : "" })}
+        onCancel={() => {
+          setDeletingTx(null);
+          setRefundAccount("");
+        }}
+      >
+        {deletingTx?.transactionType === "buy" && <RefundAccountPicker value={refundAccount} onChange={setRefundAccount} />}
+      </ConfirmDeleteModal>
 
       {totalPages > 1 && (
         <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "1rem", marginTop: "1.25rem" }}>
